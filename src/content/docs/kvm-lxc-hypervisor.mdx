@@ -247,6 +247,31 @@ axonwallctl cloudinit /etc/axonwall/cloud-config.yaml
 axonwall-tui
 axonwall-config virt`} />
 
+---
+
+<a id="proxmox-replacement"></a>
+
+## 6. Replacing Proxmox VE on Bare Metal
+
+Enabling `core-virt` on a **Full Axon** host turns the bare-metal OS into a turnkey Type-1 KVM/QEMU + LXC hypervisor designed to replace Proxmox VE cleanly on firewall, compute, and converged lab/production servers:
+
+| Capability | Proxmox VE Equivalent | Axonwall Bare-Metal Parity |
+| :--- | :--- | :--- |
+| Type-1 KVM + LXC Storage | ZFS ZVOLs & LXC datasets (`local-zfs`) | Native OpenZFS ZVOLs/datasets with `lz4`/`zstd`, IOPS QoS, and zero-copy clones |
+| VM High Availability Auto-Restart | `ha-manager` crash restart | Built-in `haRestartPolicy` (`none`, `on-failure`, `always`) with sliding-window crash backoff (`haMaxRestarts`) and intentional-stop tracking |
+| Scheduled Backups & GFS Retention | Datacenter Backup Jobs (`vzdump`) | Native daemon scheduler (`/v1/virt/backup-schedules`) + Console **Compute -> Backups** CRUD with automatic GFS `PruneBackupsGFS` retention |
+| Live Migration & Clones | `qm migrate` / `qm clone` | QMP + incremental ZFS send/recv live migration & instant ZFS linked clones |
+| Hardware Acceleration & SDN | IOMMU VFIO, SR-IOV, SDN VXLAN | `engine/vfio.go` IOMMU checks, sysfs `sriov_numvfs`, and UDP `4789` VXLAN zones |
+| Console & Guest Agent | noVNC / QGA | Same-origin WebSocket UNIX-socket `noVNC` + `QGA` fsfreeze/IP discovery |
+| Perimeter Security Isolation | Manual third-party VM setup | Built-in `hostedEdge` UKI micro-VM (`zeus`) + per-VNIC stateful `nftables` microsegmentation |
+
+### Migrating Existing Proxmox VMs (`qm.conf` + Disk Import)
+
+1. Open **Compute -> Virtual Machines -> Import Proxmox VM** (or `POST /v1/virt/import/proxmox` on `axonwalld`).
+2. Paste `/etc/pve/qemu-server/<vmid>.conf`. Axonwall's parser (`ParseProxmoxQmConf`) maps CPU sockets/cores, memory, OVMF vs SeaBIOS, `agent: 1`, `onboot: 1`, VirtIO/e1000 NICs (bridges, MACs, 802.1Q VLAN tags), and SCSI/VirtIO/SATA disks while ignoring optical CD-ROM entries and Proxmox snapshot stanzas.
+3. Run **Dry-Run Preview** to inspect the compiled `CompiledVmSpec` before creating datasets.
+4. Provide an optional source disk path under `/mnt/`, `/var/lib/axonwall/backups/`, or `/var/lib/axonwall/isos/` (`.qcow2`, `.raw`, `.vmdk`, `.vma`, or `.vma.zst`); `axonwalld` converts/streams directly into `<pool>/vm-<vmid>-disk-0` without shell interpolation and registers the VM.
+
 <Callout type="tip" title="Manage via Web Console, Neovim TUI, or SSH Operator Console">
 Inspect live VM/LXC CPU & memory telemetry, launch HTML5 noVNC consoles, configure SR-IOV/VFIO bindings, and trigger on-demand ZFS/PBS backups from the Web Console under `/compute/vms` and `/compute/containers`, or from Tab `[7] Compute & SOC` in `axonwall-tui`.
 </Callout>

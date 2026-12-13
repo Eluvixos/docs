@@ -126,9 +126,121 @@ Configured under `hostedEdge:` in `/etc/axonwall/virt.yaml`. An Axonwall host bi
       protocol: tcp
       port: 443`} />
 
+<a id="two-tier-wan-perimeter"></a>
+
+## 5. Two-Tier WAN-Dedicated UKI Perimeter & Internal HA Masters
+
+In multi-host production deployments (such as two primary Proxmox/bare-metal hypervisors plus an optional third emergency/break-glass hypervisor), **keep Edge UKIs dedicated exclusively to WAN processing, filtering, routing, and WAN VIP ownership**, while full AxonWall Hub appliances manage the internal LAN HA VIP and internal services:
+
+```text
+  Untrusted WAN (VRRP WAN VIP, e.g. 148.135.193.200/27)
+         │
+         ├──► [Edge UKI Primary]    prio 200  (Hypervisor A — WAN-dedicated NGFW)
+         ├──► [Edge UKI Secondary]  prio 175  (Hypervisor B — WAN-dedicated standby)
+         └──► [Edge UKI Break-Glass]          (Hypervisor C — emergency ingress route)
+                     │
+                     │  Exposure Matrix (/fleet/exposure-matrix)
+                     │  Atomic DNAT (WAN VIP -> LAN VIP) + SNAT
+                     ▼
+  Internal LAN HA VIP (e.g. 10.80.0.200/24)
+         │
+         ├──► [Full AxonWall Master]  (Hypervisor A — Fleet Hub, Kea, Unbound, K3s/Ingress)
+         └──► [Full AxonWall Backup]  (Hypervisor B — Stateful HA sync & standby master)
+```
+
+- **Dedicated WAN Security Boundary**: Edge UKIs never host Kubernetes workloads, management UIs, databases, or DHCP/DNS servers. Untrusted WAN packets hit a `CONFIG_MODULES=n`, zero-shell RAM kernel first, while full AxonWall appliances sit completely behind the perimeter on the internal LAN.
+- **Independent Two-Tier HA Failover**: The WAN tier (VRRP/Keepalived on the Edge UKIs, e.g. priorities `200` and `175`) and the internal LAN tier (VRRP HA VIP across full AxonWall hosts) fail over independently.
+- **Exposure Matrix (`/fleet/exposure-matrix`)**: Instead of dual-homing internal hosts or creating DNAT hairpin loops, select which services hosted behind the internal LAN HA VIP are published to the internet (`443` HTTPS / K3s Ingress, `80` ACME HTTP-01, `51821` WireGuard, `41641` Tailscale/Rosenpass, etc.). The Hub synthesizes matching `nftables` DNAT + SNAT rulesets onto the WAN UKIs automatically.
+- **Break-Glass Route**: Placing a minimal third UKI on an independent host provides an out-of-band emergency administrative entry point if the primary two hypervisors or their LAN HA masters go offline.
+
+<a id="universal-iso-uki-installer"></a>
+
+## 6. Universal ISO `edge-uki` A/B Installer
+
+Although the running Edge UKI OS has zero shell and boots monolithically into RAM, you can provision bare-metal servers or VMs onto redundant A/B UEFI partitions directly from the AxonWall Universal Live ISO (`axonwall-install` TUI or CLI):
+
+### A/B Partition Layouts
+
+| Layout Mode | Partitions Created | Minimum Disk | Boot Behavior |
+| --- | --- | --- | --- |
+| `uki-compact` | 1. Single FAT32 `ESP` (`/EFI/AXONWALL/AXON_A.EFI` + `AXON_B.EFI`)<br />2. FAT32 `cidata` (`user-data`, `meta-data`, `network-config`, mTLS certs) | `>= 512 MiB` | Compact single-ESP layout ideal for small 1–2 GB VM disks or industrial flash media. |
+| `uki-dual-esp` | 1. FAT32 `AXON_ESP_A` (`/EFI/BOOT/BOOTX64.EFI`)<br />2. FAT32 `AXON_ESP_B` (`/EFI/BOOT/BOOTX64.EFI`)<br />3. FAT32 `cidata` | `>= 1 GiB` | Physically isolated A and B EFI System Partitions for full firmware-level slot isolation. |
+
+### Single-Disk & Multi-Disk Mirroring + Image Sources
+
+- **Single or Multi-Disk (`1..N`) Targets**: Pass a single target disk (e.g., `/dev/nvme0n1` or `/dev/vda`) or multiple disks (`/dev/sda,/dev/sdb`). The installer formats all target disks identically, writes both Slot A and Slot B `.efi` images plus `cidata` across each disk, and registers ordered UEFI NVRAM boot entries via `efibootmgr` (`AxonWall Edge A (Primary)` followed by `AxonWall Edge B (Fallback)`).
+- **Network Download (`--uki-source hub` / `release`)**: Downloads either a custom Hub-built `.efi` image via 6-digit pairing or the signed official release image for your selected SKU.
+- **Attached Device / Air-Gapped Local `.efi` (`--uki-source device`)**: Reads a prebuilt or custom `.efi` file directly from an attached USB stick, ISO media, or local block device—verifying its PE header and SHA-256 digest before flashing both A and B slots.
+
+<CodeBlock title="Non-Interactive Edge UKI A/B Installation via axonwall-install" language="bash" code={`# Dual-ESP A/B install across two mirrored NVMe disks paired to a Hub
+axonwall-install --mode edge-uki \\
+  --uki-layout uki-dual-esp \\
+  --disks /dev/nvme0n1,/dev/nvme1n1 \\
+  --pair-code 482-915 \\
+  --hub https://10.80.0.200:2966
+
+# Compact 2-partition single-disk VM install from an attached USB/local .efi artifact
+axonwall-install --mode edge-uki \\
+  --uki-layout uki-compact \\
+  --disks /dev/vda \\
+  --uki-source device \\
+  --uki-path /mnt/usb/axonwall-edge-custom.efi \\
+  --hostname edge-uki-01 --node-id edge-uki-01`} />
+
+<a id="uki-six-digit-pairing"></a>
+
+## 7. 6-Digit Single-Use Cluster Pairing (`NNN-NNN` + TLS SAS)
+
+Bootstrapping a new Edge UKI from the Universal Live ISO does not require manually copying CA certificates, tokens, or `.efi` files over SSH:
+
+1. **Generate Code in AxonWall Web UI**: Open **Fleet → Edge Satellites** (`/fleet`) or **Fleet → Exposure Matrix** (`/fleet/exposure-matrix`) and click **Pair Edge UKI** (`POST /api/v1/fleet/pair/uki`). The Hub creates a single-use, 10-minute `NNN-NNN` pairing code bound to the target node ID, WAN/LAN/VRRP role config, and selected `.efi` artifact.
+2. **Enter Code in Live ISO Installer**: Boot the Universal Live ISO on the target VM or server and choose **`[B] Pair w/ 6-Digit Code`** in `axonwall-install` (or pass `--pair-code NNN-NNN --hub <url>`).
+3. **Verify TLS SAS Fingerprint**: Both the Web UI modal and the installer TUI compute and display the same 6-hex-character **TLS Short Authentication String (SAS)** derived from the Hub TLS certificate SHA-256 (`POST /api/v1/fleet/pair/redeem`) so the operator can verify there is no MITM before accepting credentials.
+4. **Automatic Credential & Image Staging**: Upon confirmation, the installer receives the Fleet CA (`ca.crt`), client mTLS certificate and key (`client.crt`, `client.key`), pre-rendered `#cloud-config` (`user-data` / `network-config`), and streams the Hub's `.efi` artifact directly into the A/B EFI partitions.
+
+<a id="uki-studio-builder"></a>
+
+## 8. Modular Plugin-Extensible UKI Kernel & Image Studio
+
+Customize Edge UKIs without sacrificing `CONFIG_MODULES=n` rootkit immunity—either visually in **Fleet → UKI Builder Studio** (`/fleet/uki-builder`) or programmatically with `packaging/edge-uki/build-edge-uki.sh`:
+
+### Modular Feature Packs (`--feature`)
+
+Combine reusable kernel/protocol feature fragments on top of any hardware SKU:
+
+| Feature Pack | Purpose | Key Kernel Capabilities |
+| --- | --- | --- |
+| `wireguard` | Encrypted L3 mesh & P2P tunnels | `CONFIG_WIREGUARD=y`, UDP tunnel helpers |
+| `vrrp-ha` | WAN/LAN VIP VRRP & conntrack sync | `macvlan`, `nf_conntrack_netlink`, L2 multicast |
+| `vlan-qinq` | 802.1Q / 802.1ad ISP trunking | `CONFIG_VLAN_8021Q=y`, `CONFIG_VLAN_8021Q_GVRP=y` |
+| `bgp-routing` | Dynamic L3 peering & policy routing | Multiple routing tables, ECMP, TCP-MD5 |
+| `ebpf-xdp` | High-rate WAN DDoS / XDP fastpath | `CONFIG_BPF_SYSCALL=y`, `CONFIG_XDP_SOCKETS=y` |
+| `pppoe` | Fiber/DSL PPPoE WAN termination | `CONFIG_PPPOE=y`, `CONFIG_PPP_ASYNC=y` |
+| `ipsec-xfrm` | Hardware-accelerated IPsec/XFRM | `CONFIG_XFRM_USER=y`, `CONFIG_INET_ESP=y` |
+| `usb-serial-modem` | Out-of-band LTE/5G serial backup | `CONFIG_USB_SERIAL=y`, CDC/QMI/MBIM drivers |
+| `nvme-raid` | Mirrored NVMe/SATA storage & md | `CONFIG_BLK_DEV_MD=y`, `CONFIG_MD_RAID1=y` |
+
+### Plugin `edgeUki` Contributions & PID 1 Companion Supervision
+
+- **Declarative Plugin Bundles**: AxonWall plugins can register an `edgeUki` manifest block contributing Kconfig snippets, static companion binaries, and declarative supervisor specs (`nut-ups`, `rosenpass`, `coroot-ebpf-apm`, `frr-routing` ship built-in contributions).
+- **Custom Kconfig & Static Binaries (`--kconfig`, `--include-bin`, `--recipe-json`)**: Inject custom kernel options or static companion daemons. The builder strictly rejects `CONFIG_MODULES=y` (and `=m`) so loadable kernel modules remain impossible even in custom builds.
+- **Zero-Shell `CompanionSupervisor` & Manifest**: At build time, `build-edge-uki.sh` embeds `/etc/axonwall/uki-manifest.json` inside the initramfs. On boot, Go PID 1's `CompanionSupervisor` launches registered static binaries directly via `exec` (zero shell), monitors their health with exponential backoff restarts, and reports active companion states in Hub telemetry.
+
+<CodeBlock title="Build a Custom Modular Edge UKI with Features, Plugin Companions & Recipe JSON" language="bash" code={`# Build an enterprise 10G/25G UKI with VRRP, WireGuard, VLANs, eBPF/XDP, and static companions
+./packaging/edge-uki/build-edge-uki.sh \\
+  --sku sku-x86-enterprise-10g-25g \\
+  --mode full-uki \\
+  --feature vrrp-ha \\
+  --feature wireguard \\
+  --feature vlan-qinq \\
+  --feature ebpf-xdp \\
+  --include-bin /usr/local/bin/rosenpass-static \\
+  --kconfig ./custom-tuning.config \\
+  --recipe-json ./edge-uki-recipe.json`} />
+
 <a id="sku-profiles"></a>
 
-## 5. Manufacturing Hardware SKU Profiles (5 Profiles)
+## 9. Manufacturing Hardware SKU Profiles (5 Profiles)
 
 | SKU Profile | Target Platform | Built-in Monolithic Drivers | Compiler Tuning |
 | --- | --- | --- | --- |
@@ -161,15 +273,16 @@ curl -X POST https://hub.local:2966/api/v1/fleet/kexec \\
 
 <a id="bare-metal-prep"></a>
 
-## 6. Preparing a Bare-Metal UKI Edge Host
+## 10. Preparing a Bare-Metal UKI Edge Host (Manual / iPXE / BMC)
 
-Standalone bare-metal Edge UKI firewalls have no installer ISO, shell, or writable root partition—UEFI firmware boots the single monolithic `.efi` executable directly into RAM in under 1.2 seconds.
+In addition to the [Universal ISO `edge-uki` A/B Installer](#universal-iso-uki-installer), bare-metal and VM Edge UKIs can be staged manually or netbooted directly into RAM in under 1.2 seconds with zero writable root filesystem:
 
 1. **Configure UEFI BIOS**: Enable **UEFI-Only boot** (disable CSM/Legacy), enable the hardware watchdog (`iTCO_wdt` / IPMI), enable serial console (`115200 8N1`), and either disable Secure Boot or enroll your custom signing key (`uki-sign.pem`) into UEFI `db`.
-2. **Ensure the Internal Hub Is Online First**: Bring up your internal Axonwall Hub (`10.0.0.2:2966`) before booting bare-metal UKIs so `wss://10.0.0.2:2966/ws/satellite`, the Hub CA (`/etc/axonwall/certs/ca.crt`), and the ZTP enrollment token already exist.
-3. **Build or Download Your Hardware-SKU UKI**: Run `./packaging/edge-uki/build-edge-uki.sh --sku sku-x86-enterprise-10g-25g --mode full-uki --hub wss://10.0.0.2:2966/ws/satellite` (or select `sku-x86-intel-n100-i226` / `sku-arm64-router`).
-4. **Boot via Flash (`EFI` + `cidata`), Diskless iPXE, or BMC Virtual Media**:
-   - **Local NVMe / Industrial USB**: Create a 512 MiB FAT32 EFI partition containing `/EFI/BOOT/BOOTX64.EFI` plus a 32 MiB FAT32 partition labeled **`cidata`** with `user-data` (`#cloud-config`) and `meta-data`.
+2. **Ensure the Internal Hub Is Online First**: Bring up your internal Axonwall Hub (`10.0.0.2:2966`) before booting bare-metal UKIs so `wss://10.0.0.2:2966/ws/satellite`, the Hub CA (`/etc/axonwall/certs/ca.crt`), and either a 6-digit pairing code or ZTP enrollment token already exist.
+3. **Build or Download Your Hardware-SKU UKI**: Run `./packaging/edge-uki/build-edge-uki.sh --sku sku-x86-enterprise-10g-25g --mode full-uki --hub wss://10.0.0.2:2966/ws/satellite` (or select `sku-x86-intel-n100-i226` / `sku-arm64-router`, or customize via `/fleet/uki-builder`).
+4. **Boot via Universal ISO (`edge-uki`), Flash (`EFI` + `cidata`), Diskless iPXE, or BMC Virtual Media**:
+   - **Universal Live ISO (`axonwall-install`)**: Format single or mirrored disks (`uki-compact` or `uki-dual-esp`), redeem a 6-digit pairing code (`NNN-NNN`), or load a custom `.efi` from attached USB media.
+   - **Manual Local NVMe / Industrial USB**: Create a 512 MiB FAT32 EFI partition containing `/EFI/BOOT/BOOTX64.EFI` plus a 32 MiB FAT32 partition labeled **`cidata`** with `user-data` (`#cloud-config`) and `meta-data`.
    - **Diskless iPXE Netboot**: Boot the `.efi` over HTTPS with `axonwall.hub=... axonwall.id=... axonwall.token=... axonwall.wan=... axonwall.lan=...` on the kernel command line.
 
 <Callout type="tip" title="Manage from Fleet Console, Neovim TUI, or Canonical YAML">

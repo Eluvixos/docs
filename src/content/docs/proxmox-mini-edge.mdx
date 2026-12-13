@@ -60,6 +60,10 @@ flowchart LR
 Boot **VM 101 (`axonwall-hub-01`) first** when initially provisioning PKI credentials, or set Proxmox startup ordering (`order=1` for `VM 100`, `order=2` for `VM 101`) afterward. Because VM 100 carries an autonomous Cloud-Init `/etc/nftables.conf` baseline ruleset, LAN clients and VM 101 keep full internet connectivity even if VM 101 reboots later.
 </Callout>
 
+<Callout type="tip" title="Scaling to Multi-Host Production HA">
+In multi-host Proxmox clusters, keep Edge UKI VMs dedicated exclusively to **WAN processing, filtering, routing, and WAN VIP ownership** (active/standby VRRP UKIs across hypervisors plus an optional break-glass UKI on a third host), while full AxonWall appliances manage the internal LAN HA VIP behind them. Publish K3s Ingress, WireGuard, or Tailscale ports from the WAN VIP to the internal LAN HA VIP via **Fleet → Exposure Matrix** (`/fleet/exposure-matrix`), and deploy new UKIs directly from the Universal Live ISO (`edge-uki` A/B installer + 6-digit pairing). See [Super-Slim Edge NGFW (Single-File UEFI UKI)](/docs/edge-uki-ngfw#two-tier-wan-perimeter) for full details.
+</Callout>
+
 ---
 
 ## Step 1: Configure & Harden Proxmox VE Bridges

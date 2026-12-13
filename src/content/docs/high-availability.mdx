@@ -604,3 +604,70 @@ Once cluster PKI (`ca.crt`) is present on a node, HA state, SQLite WAL, and Open
 ### Central Analytics Offload (`system.yaml` / `netflow.yaml`)
 
 Assign distinct `observability.offload.nodeId` / `netflow.nodeId` identifiers per HA firewall node when shipping Prometheus Remote-Write metrics, VictoriaLogs events, and IPFIX PEN `62999` flows to a central `axonwall-analytics` cluster so metrics and ClickHouse flows attribute cleanly per appliance.
+
+---
+
+<a id="n-peer-sync-scope"></a>
+
+## N-Peer HA Config Master Synchronization & Sync Scope Matrix
+
+Beyond classic 2-node active/passive HA pairs, Axonwall supports **N HA Config Masters** (for example `klaxon`, `saxon`, and remote-site Full Axon masters) using a **single-writer / live-apply** replication model:
+
+1. **Single Authoritative Writer**: Backups probe all candidates listed in `ha.sqliteSync.peerAddress` and `ha.sqliteSync.peers[]` and automatically pull from whichever peer currently advertises `nodeRole: "master"`.
+2. **Live-Apply Cluster State & Plugin Sync**: When `ha.sqliteSync.liveApply: true` (default) and `ha.sqliteSync.syncPlugins: true` (default), standby masters apply verified cluster-scoped configuration and cluster-scoped plugin enablement (`/api/v1/sync/plugins`) live rather than waiting for failover—while always keeping their local `ha.role: "backup"` so they never steal VRRP VIPs prematurely.
+3. **Fail-Closed Site-Bound Floating VIPs**: Cluster-wide VRRP definitions synchronize across every HA Config Master, while each host binds only global VIPs (`vrrpInstances[*].site` unset) and VIPs matching its local `ha.site`.
+
+| Configuration / Plugin Category | Scope | Synced & Applied Live? | Notes |
+| :--- | :--- | :--- | :--- |
+| Firewall rules, NAT, traffic shaper, GeoIP, CrowdSec, Suricata, TLS decryption, captive portal | `gated` (`ha.syncSections.firewall`) | Yes (default `true`) | Set `ha.syncSections.firewall: false` to pin host-local |
+| Aliases, DHCP (`kea`), DNS/DDNS/mDNS, VPN (`wireguard`, `rosenpass`, `ipsec`, `openvpn`, `headscale`) | `gated` (`ha.syncSections.*`) | Yes (default `true`) | Each section group has its own `ha.syncSections` boolean |
+| Cluster plugins (`headscale`, `directory-ldap`, `observability`, `ebpf-*`, `vault-*`, etc.) | `cluster` | Yes (`syncPlugins: true`) | Synced via `/api/v1/sync/plugins` + `plugins[]` (signed + checksummed) |
+| Host duties (`virt`, `hostedEdge`, `nas`, `k3s`, `ups`, `capabilities`, `vow`) | `host` | **Never** | Always stays strictly local to each physical VM host |
+| Physical NICs, VLANs, bridges, bonds, VRFs | `host` (or `gated` on `syncSections.interfaces`) | **No by default** (`false`) | Preserves host-specific WAN/LAN IPs, MACs, and gateways |
+| Host-duty plugins (`core-k3s`, `libvirt`, `lxc`, `virt-manager`, `nut-ups`, `custom-kernel-studio`, `cli-workstation`, `cli-emacs*`) | `host` | **Never** | Enables independent K3s/hypervisor/Vault duties per host |
+| Host identity (`system.hostname`, `ha.role`, `ha.nodeRole`, `ha.site`, `ha.maintenanceMode`, `ha.sqliteSync.peers`, `vrrpInstances[*].priority/interface/nopreempt`) | `host` | **Never** | Prevents split-brain and keeps election priorities local |
+
+### Example: Seamlessly Transferring a Site-Bound Floating VIP (`148.135.193.200` at `kaus`)
+
+Suppose you operate multiple HA Config Masters across sites (`kaus`, `oltorf`, `checkpoint1`), and want `148.135.193.200/32` to float seamlessly among all HA Config Masters located at **kaus** while still keeping cluster rules, aliases, Headscale, and plugins synced to every master:
+
+<CodeBlock
+  title="/etc/axonwall/ha.yaml (kaus HA Config Master)"
+  language="yaml"
+  code={`ha:
+  enabled: true
+  site: kaus
+  nodeRole: master
+  role: master
+  syncInterface: eth2
+  peerAddress: 10.0.99.203
+  peerIp: 10.0.99.203
+  vrrpInstances:
+    - name: VI_KAUS_PUB
+      vrid: 51
+      interface: eth1
+      priority: 150
+      site: kaus
+      virtualIps:
+        - 148.135.193.200/32
+      authPassword: "replace-with-shared-secret"
+  sqliteSync:
+    enabled: true
+    mode: direct_stream
+    transport: mtls
+    requireSignedPayloads: true
+    liveApply: true
+    syncPlugins: true
+    peerAddress: 10.0.99.203
+    peerPort: 9876
+    peers:
+      - name: saxon
+        address: 10.0.99.203
+        port: 9876
+      - name: oltorf-master
+        address: 100.64.0.21
+        port: 9876`}
+/>
+
+- On `klaxon` and `saxon` (`ha.site: kaus`), Keepalived compiles and binds `148.135.193.200/32` on `VI_KAUS_PUB` so ownership transfers transparently on failover or priority change.
+- On `oltorf-master` (`ha.site: oltorf`) or any node without `ha.site: kaus`, `mergeClusterState` receives `VI_KAUS_PUB` in synced config (ready for inspection), while both `@axonwall/lib` and `axonwalld` **fail closed** and omit `VI_KAUS_PUB` from `keepalived.conf` so off-site hosts never announce `kaus`'s VIP.

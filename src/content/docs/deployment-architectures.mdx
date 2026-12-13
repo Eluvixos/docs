@@ -2,6 +2,28 @@
 
 Axonwall separates the **untrusted WAN edge** from internal infrastructure using a zero-shell, `CONFIG_MODULES=n`, pure-Go PID 1 UEFI Unified Kernel Image (`zeus`) while running full NGFW configuration, identity, storage, and Kubernetes orchestration behind the perimeter.
 
+---
+
+## The Four Axonwall Host Types & Role Matrix
+
+Every machine in an Axonwall deployment falls into one of four explicit host roles:
+
+| Host Type | Binary / Image | Can Act as Edge? | Can Be HA Config Master? | Can Run K3s / Storage / Vault Duties? | Intended Placement |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **1. Edge UKI** (`edge-uki`) | `axonwall-satellite` signed immutable UKI (zero shell, `CONFIG_MODULES=n`) | **Yes** (primary purpose) | **No** | **No** | Micro-VM on each physical VM host (`hostedEdge`) or dedicated perimeter bare-metal appliance |
+| **2. Full Axon** (`full-axon`) | Full `axonwalld` + Next.js Web Console + OpenZFS + KVM/LXC | **Yes** | **Yes** (opt-in via `ha.enabled: true`) | **Yes** — and can serve K3s/Storage/Vault duties *without* joining HA Config Master sync | Physical VM hypervisor host behind the Edge UKI, or standalone firewall/hypervisor appliance |
+| **3. k3s / Storage** (`k3s-storage`) | Axonwall Barebones K3s + OpenZFS + OpenEBS Storage Edition | No | No | **Yes** (cluster compute + ZFS / Mayastor NVMe-oF storage) | Worker / control-plane storage nodes (`k3s-store-01..N`) |
+| **4. Vault** (`vault`) | Axonwall Vault Edition (hardened MinIO / S3 WORM `COMPLIANCE` lock) | No | No | **Yes** (immutable backup repository only) | VLAN-isolated backup target (`vault-01:8333`) |
+
+> **Golden Architecture Rule — One Edge UKI + One Full Axon HA Config Master per Physical VM Host:**
+>
+> Always pair **one Edge UKI** (diskless stateless data plane) with **one Full Axon HA Config Master** on each physical bare-metal VM host:
+> 1. **Fault & Blast-Radius Isolation**: Untrusted internet traffic terminates inside the zero-shell Edge UKI micro-VM (`hostedEdge`) before reaching the host OS, ZFS pools, K3s control plane, or management plane.
+> 2. **Data-Path Continuity Across Maintenance**: Kernel updates, KVM/K3s restarts, or config reloads on a Full Axon host never leave that physical server without an independent edge firewall identity, and VRRP/site-bound VIPs transfer cleanly if either layer enters maintenance.
+> 3. **Independent Scale vs. Control Sync**: Additional Full Axon hosts that only serve K3s compute, OpenZFS storage, or Vault archival workloads do **not** need to join HA Config Master state sync—keep HA Config Master sync focused on the perimeter/control masters.
+
+---
+
 | Dimension | Tier 1: Home-Lab All-in-One | Tier 2: Midrange Cluster | Tier 3: Production Data Center HA |
 | :--- | :--- | :--- | :--- |
 | **Perimeter UKI** | 1 virtual UKI (`zeus` VM, `10.0.0.3` / VIP `10.0.0.1`) | 1 virtual UKI (`zeus` VM on Host 1) | 2 bare-metal UKIs (`zeus-01` `.3` + `zeus-02` `.4`, VIP `.1`) |
