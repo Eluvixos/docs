@@ -8,6 +8,34 @@ Axonwall plugins live in repositories, not just in the monorepo. The official pl
 - **Pinned and signed.** A repo is pinned to a commit SHA (never a branch), its `catalog.json` is signed with a per-repo key, and binaries carry SHA-256 pins. Registration is admin-only.
 - **Updates follow the pin.** When the repo's pinned commit advances, the new plugins ship with the next firmware.
 
+## Capability contract: `provides` / `conflicts` and record declarations
+
+Two-tier capabilities (directory, DNS authority, mail, Kerberos, CA) use
+two optional manifest fields:
+
+- **`provides: string[]`** — capability names this plugin can fill (for
+  example `directory`, `dns-authority`, `kerberos`, `mail`). Entries match
+  `^[a-z0-9-]+$` and must be unique. Multiple plugins may provide the same
+  capability: that is the lightweight/enterprise tier model, not an error.
+- **`conflicts: string[]`** — plugin ids this plugin cannot run alongside
+  (for example `freeipa` conflicts with `directory-ldap`). Entries match
+  the same pattern, must be unique, must not include the plugin's own id,
+  and need not resolve in your catalog — the conflicting plugin may live
+  in the monorepo or another repo.
+
+These fields are declarative only. The active provider is selected by
+DesiredState backend enums (`identity.backend`, `dnsAuthority.backend`,
+`mailGateway.backend`) plus cross-field validation in the monorepo;
+`provides`/`conflicts` make that selection legible and validatable in the
+console instead of hardcoded id checks.
+
+Plugins that own DNS records declare them (name, type, value, TTL, owner
+capability) in compiler output; the active DNS backend renderer
+publishes them (BIND zones lightweight, FreeIPA records enterprise), so a
+backend takeover re-renders the same declarations. Ownership conflicts
+are first-wins plus a surfaced warning — never a silent overwrite. See
+[DNS authority & mail](/docs/dns-authority-mail#records).
+
 ## Build your own
 
 The fastest way to start is the worked example:

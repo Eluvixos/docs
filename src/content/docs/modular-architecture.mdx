@@ -86,7 +86,7 @@ Plugins bundle SHA-256-verified archives and isolated per-plugin `bin/` trees (i
 | headscale | Opt-In | vpn.yaml | Self-hosted sovereign Tailscale coordination plane with embedded DERP relay and OpenLDAP OIDC integration |
 | tailscale | Opt-In | vpn.yaml | Mesh VPN client/subnet-router agent joining either sovereign Headscale or Tailscale SaaS tailnets |
 | haproxy | Opt-In | services.yaml | High-performance L4/L7 reverse proxy, TLS/SNI termination, ACME automation, and health-checked backend pools |
-| freeradius | Opt-In | services.yaml | 802.1X WPA2/WPA3-Enterprise EAP-TLS / PEAP authentication backed by embedded OpenLDAP |
+| freeradius | Opt-In | services.yaml | 802.1X WPA2/WPA3-Enterprise EAP-TTLS/PAP + EAP-TLS against the active directory backend (OpenLDAP or FreeIPA); MS-CHAPv2/PEAP-MS-CHAPv2 not supported |
 | netbox | Opt-In | services.yaml | NetBox v4 DCIM & IPAM Source of Truth deployed in K3s (`core-k3s`) with OpenLDAP SSO (`svc-netbox`) and idempotent Axonwall inventory sync |
 | librenms | Opt-In | services.yaml | LibreNMS SNMPv2c/v3, LLDP/CDP/FDB discovery, optical DOM & alert webhook hub (`core-k3s` or external) with OpenLDAP SSO (`svc-librenms`) and NetBox Triad sync |
 | topology-studio | Opt-In | topology.yaml | Interactive `@xyflow/react` multi-host/WAN/K3s/cable fabric studio with strict Green/Yellow/Red health probes, WAN-excluded `lldpd`, phased transactional apply & NetBox/LibreNMS Triad sync |

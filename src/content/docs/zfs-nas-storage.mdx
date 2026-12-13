@@ -188,7 +188,7 @@ For operational procedures, client configuration, and disaster recovery:
 
 - **Single-Purpose Appliance:** S3 gateway ( `https://<vault>:8333` ) with SeaweedFS Object-Lock in strict 30-day `COMPLIANCE` retention. Master, volume, and filer admin listeners bind strictly to loopback ( `127.0.0.1` ) and external firewall drops all input except SSH (22) and S3 (8333).
 - **Credential Separation:** Dedicated put-only `backup-writer` credentials ( `/etc/axonwall/vault-writer.env` ) leave the box for Kopia, restic, and Velero; administrative keys remain strictly confined to the vault host.
-- **Alpine & Debian Builds:** Full support across Debian 13 (OpenZFS `vaultdata` pool) and Alpine 3.21.9 minimal ISOs (ext4/btrfs data device with OpenRC supervision). See the complete `docs/vault-operator-guide.md` for restore drills and air-gap practices.
+- **Debian Build:** Debian 13 (OpenZFS `vaultdata` pool). Alpine Linux ISO builds are currently stopped and no Alpine ISO is published, so Alpine vault layouts in older notes are not a currently available install path. See the complete `docs/vault-operator-guide.md` for restore drills and air-gap practices.
 
 <a id="arc-zil-telemetry"></a>
 

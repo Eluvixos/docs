@@ -61,7 +61,7 @@ Instead of consuming the whole disk for the root filesystem, the installer lets 
 
 The installer scans the SCSI/NVMe bus and displays all discovered physical drives. If multiple drives are present, you are prompted:
 
-<CodeBlock title="Debian & Alpine Installer Terminal Prompt" language="text" code={`Found physical storage disks:
+<CodeBlock title="Debian Installer Terminal Prompt" language="text" code={`Found physical storage disks:
   [1] /dev/sda (Samsung SSD 990 PRO 2TB - 2000 GB)
   [2] /dev/sdb (Samsung SSD 990 PRO 2TB - 2000 GB)
 
@@ -266,14 +266,13 @@ Whenever you later need Kubernetes (`core-k3s`), OpenZFS NAS (`core-nas`), works
 
 ## Barebones K3s + OpenZFS/OpenEBS Storage Host (`k3s-storage`)
 
-Dedicated compute and storage nodes do not need NGFW, Suricata IDS, or Samba/NFS appliances enabled. Both the Debian 13 and Alpine Linux ISOs expose the `k3s-storage` profile directly in UEFI GRUB / BIOS ISOLINUX boot menus as well as Step 1 of `axonwall-console --install`.
+Dedicated compute and storage nodes do not need NGFW, Suricata IDS, or Samba/NFS appliances enabled. The Debian 13 ISO exposes the `k3s-storage` profile directly in UEFI GRUB / BIOS ISOLINUX boot menus as well as Step 1 of `axonwall-console --install`. (Alpine Linux ISO builds are currently stopped; no Alpine ISO is published.)
 
 **What Gets Provisioned**
 
 - `core-k3s` & `core-nas` enabled cleanly in host mode ( `core-firewall=false` )
 - Pre-staged OpenZFS ZFS-LocalPV CSI operator ( `/var/lib/rancher/k3s/server/manifests/zfs-operator.yaml` ) backed by your selected RAID pool
 - First-boot reconcilers ( `axonwall-k3s-firstboot` , `axonwall-k3s-verify` , `axonwall-k3s-status` ) plus hardened minimal host `nftables.conf` & sysctl tuning
-- Alpine Linux OpenRC parity via `axonwall-firstboot-alpine` + `k3s` / `k3s-agent` init scripts
 
 **Server Control-Plane or Worker Agent Join**
 
