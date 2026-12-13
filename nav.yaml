@@ -125,6 +125,14 @@ sections:
       - title: "Custom plugin repos"
         slug: "custom-plugin-repos"
         status: live
+      - title: "DNS Authority & Mail Gateway"
+        slug: "dns-authority-mail"
+        badge: "DNS"
+        status: live
+      - title: "Quick Certs (mkcert)"
+        slug: "quick-certs"
+        badge: "TLS"
+        status: live
 
   - title: "High Availability (HA)"
     entries:
@@ -239,6 +247,23 @@ sections:
       - title: "Enterprise OIDC SSO & IAP"
         slug: "identity-openldap-sso"
         anchor: "enterprise-sso"
+        status: live
+      - title: "Identity Tiers, Super Mode & FreeIPA"
+        slug: "identity-tiers-freeipa"
+        badge: "IPA"
+        status: live
+      - title: "Super Mode Topology (3-Node / Degraded)"
+        slug: "identity-tiers-freeipa"
+        anchor: "super-mode"
+        status: live
+      - title: "Naming Policy (Never .local)"
+        slug: "identity-tiers-freeipa"
+        anchor: "naming"
+        status: live
+      - title: "OpenLDAP to FreeIPA Migration"
+        slug: "identity-tiers-freeipa"
+        anchor: "migration"
+        badge: "Guide"
         status: live
 
   - title: "ZFS NAS & Vault Storage"

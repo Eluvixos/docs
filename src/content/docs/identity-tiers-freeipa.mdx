@@ -1,0 +1,193 @@
+# Identity tiers, super mode & FreeIPA
+
+Axonwall identity has two tiers. The **lightweight tier** is the default:
+host OpenLDAP (`directory-ldap`) + SSSD on the appliance. The
+**enterprise tier** is FreeIPA — directory, Kerberos, integrated DNS, and
+Dogtag CA — running **strictly as a Helm chart in k3s**, never as a host
+package. There is no lightweight Kerberos: Kerberos exists only in the
+enterprise tier via FreeIPA, and NFS `sec=krb5` is super-mode-only.
+
+<Callout type="warning" title="Status boundary: merged code, spike-gated runtime">
+The capability code is merged (DesiredState backend enums, provider
+abstraction, the `freeipa` plugin, and the `axonwall/charts` FreeIPA chart
+0.1.0), but FreeIPA's runtime behaviour under `hostUsers: false` on
+Axonwall's k3s is **unverified** until the hardware runtime spike reads
+out, and the `migrate-ds` import step is refused until its lab proof
+lands. Nothing on this page claims a live, verified FreeIPA deployment.
+If the runtime spike fails outright, FreeIPA waits — the "strictly Helm"
+rule is not bent with privileged or host-network workarounds.
+</Callout>
+
+<a id="tiers"></a>
+
+## 1. Backend selection
+
+DesiredState selects the active backend per capability; the manifest
+`provides`/`conflicts` fields make the selection legible but do not select
+anything by themselves (see [Custom plugin repos](/docs/custom-plugin-repos)).
+
+| Capability | DesiredState enum | Lightweight (default) | Enterprise |
+| --- | --- | --- | --- |
+| Directory | `identity.backend: openldap \| freeipa` (default `openldap`) | `directory-ldap` host OpenLDAP | `freeipa` Helm chart in k3s |
+| DNS authority | `dnsAuthority.backend: bind9 \| freeipa` (default `bind9`) | BIND9 authoritative-only | FreeIPA integrated BIND (identity zones) |
+| Mail | `mailGateway.backend: mail-gateway \| enterprise` (default `mail-gateway`) | `mail-gateway` relay/submission | Enterprise mailbox stack (scaffold only — see [DNS authority & mail](/docs/dns-authority-mail)) |
+
+Cross-field validation fences illegal combinations: `identity.backend:
+freeipa` requires core-k3s, a declared topology, and valid naming;
+`directory-ldap` and FreeIPA never both claim host ports 389/636 —
+directory-ldap is **shadowed** in super mode, not co-resident. Consumers
+bind through regenerated binding files from the active provider, so the
+cutover flips binding values (URI, base DN, filters, CA) rather than
+re-plumbing every consumer. A disabled or absent backend is a loud
+unbound error, never a silent skip.
+
+<a id="super-mode"></a>
+
+## 2. Super mode is a mode, not an edition
+
+Super mode is expressed as a plugin dependency (`freeipa` depends on
+`core-k3s`) + a mode flag (`identity.superMode`) + the
+`enterprise-identity` starter pack (`freeipa` + `dns-authority`). It is
+not a packaging edition, so an existing deployment can enter or leave it
+through DesiredState.
+
+Topology is declared as `identity.topology`:
+
+| Topology | Meaning |
+| --- | --- |
+| `single` | One FreeIPA server (`freeipa.mode: single`, 1 replica). Entry point; makes **no HA claim**. |
+| `degraded-2-node` | 2 FreeIPA replicas (`freeipa.mode: ha`). Permitted only as **explicitly labelled degraded**: 2-member embedded etcd loses quorum on either node's death, and 2 replicas leave the CA as a single point of failure. |
+| `ha-3-node` | **The definition of super mode:** 3 nodes, 3 FreeIPA replicas, required anti-affinity. |
+
+Validation enforces the pairing (for example, `ha-3-node` requires
+`freeipa.mode: ha` with exactly 3 replicas and
+`freeipa.antiAffinity: required`; a 2-node embedded-etcd cluster cannot
+claim `ha-3-node`). Degraded 2-node warns and labels; it never silently
+passes as HA. Note the boundary: N-node declaration, quorum assessment,
+and VRRP peer lists are generalized, but daemon state-sync fan-out,
+conntrackd multi-channel sync, Kea HA, and k3s join orchestration beyond
+the declared topology remain pair-shaped pending live-cluster proof.
+
+<a id="naming"></a>
+
+## 3. Naming policy: permanent, so choose once
+
+Realm, DNS domain, base DN, and each FreeIPA server FQDN are permanent
+identity — the realm salts every Kerberos key and a server rename is a
+replica replacement. The policy, enforced by schema validation:
+
+- Use a **real customer subdomain** (for example `identity.example.com`,
+  realm `IDENTITY.EXAMPLE.COM`).
+- `home.arpa` is the fallback when no real domain exists.
+- **Never `.local` for new identity.** It collides with mDNS and FreeIPA
+  rules; `.local` realms, domains, and DNS zones are rejected.
+- Existing `axonwall.local` installs stay lightweight-only, or migrate as
+  a rebuild into a new realm — there is no in-place rename.
+
+<a id="freeipa"></a>
+
+## 4. The FreeIPA plugin and chart
+
+The `freeipa` plugin (`provides: [directory, kerberos, dns-authority,
+ca]`, `conflicts: [directory-ldap]`, disabled by default) renders
+per-server HelmChart CRs against the `freeipa` chart in
+[axonwall/charts](https://github.com/axonwall/charts) (chart 0.1.0,
+version-pinned, allowlisted). Chart facts from the merged code:
+
+- **One Helm release per FreeIPA server** (`mode: master|replica`), never
+  `replicas: N` of identical masters. Each server has a stable permanent
+  FQDN under the identity domain.
+- Official image pinned by versioned tag + digest
+  (`quay.io/freeipa/freeipa-server:almalinux-10-4.13.4`); floating tags
+  are forbidden.
+- `hostUsers: false`, no privileged, no hostNetwork/hostPID/hostIPC.
+- All state on one RWO PVC per server, **20 GiB minimum**
+  (`freeipa.pvcSizeGiB`, default 20, storage class default
+  `axonwall-zfs-local`). Sizing defaults: 2 vCPU / 4 GiB memory requests
+  (Dogtag installs fail below ~4 GiB), limits 4 vCPU / 8 GiB.
+- Fail-closed secrets: separate DM and admin secret references are
+  required; there are no default credentials, and secret values never
+  pass through DesiredState or chart values. Replica join OTPs travel by
+  Secret reference only.
+- HA needs at least 2 CA replicas; CA-renewal/CRL role ownership is an
+  operator procedure the status surface exposes, not chart automation.
+- Disable/uninstall **retains PVCs and secrets** — identity data is never
+  auto-deleted. Backup (`ipa-backup` CronJob) is disabled by default and
+  fails closed until the operator supplies a destination and encryption
+  key secret; restore is same-host/same-version operator procedure.
+- Exposure is by SAN-valid FQDN (HAProxy TCP fronting on the VRRP VIP for
+  389/636/88/464, web UI via ingress). Dogtag internal ports
+  7389/8443/9443 are never exposed. Kerberos and the web UI cannot be
+  disabled — there is no LDAP-only FreeIPA.
+
+<a id="ca-dns-scope"></a>
+
+## 5. Operator-optional DNS and CA scope
+
+DNS and CA scope are operator choices with safe defaults and fail-closed
+validation on illegal combinations:
+
+| Choice | Default | Alternatives |
+| --- | --- | --- |
+| DNS (`freeipa.dnsEnabled`) | Integrated BIND authoritative for the **identity zone only**; clients stay on Unbound, which forwards. | Off: Axonwall publishes the identity SRV records itself into host BIND (`dnsAuthority.backend` stays `bind9`). |
+| CA (`freeipa.caMode`) | `integrated` Dogtag self-signed root in-cluster. | `external`: a real CA signs the IPA CA CSR into a subordinate CA certificate (two-step; chain secret required). `ca-less`: operator-supplied HTTP/LDAP leaf certificates, no IPA issuance (lab/small only; leaf secret required). |
+
+**mkcert cannot sign a FreeIPA external CA.** Its issuance is leaf-only
+and its root is pathlen-0, so it cannot produce a subordinate CA
+certificate; selecting mkcert as the external signer is refused with that
+explanation. mkcert-minted **leaf** certificates are acceptable in
+CA-less mode only, with manual renewal and no certmonger tracking — see
+[Quick certs](/docs/quick-certs).
+
+<a id="migration"></a>
+
+## 6. Migration from OpenLDAP (in v1, spike-gated import)
+
+Migration is part of v1, driven by a console/daemon state machine:
+**freeze** (console-enforced read-only directory; OpenLDAP stays
+frozen-intact as the rollback target) → **migrate** (`ipa migrate-ds`
+import with pinned uid/gid into the new realm; SSHA hashes carry over,
+Kerberos keys generate at each user's first cleartext login) →
+**cutover** (consumer bindings regenerate from the FreeIPA provider and
+every consumer is verified bound; any failure flips back automatically;
+`identity.backend` flips to `freeipa`) → **first-login tracking** →
+**rollback window** (default 72 hours,
+`freeipa.migration.rollbackWindowHours`; rollback regenerates OpenLDAP
+bindings and unfreezes) → **complete** (directory-ldap disabled, host
+389/636 released — the only step that releases them). After completion
+there is no rollback; restore from backup is a rebuild. Passwords changed
+in FreeIPA during the window do not flow back to OpenLDAP.
+
+<Callout type="warning" title="migrate-ds execution is refused until the lab proof lands">
+The state machine, freeze, cutover, rollback, and tracking are
+implemented and tested; the `migrate-ds` import step itself refuses to
+run until the lab proof (SSHA bind-through, pinned uid/gid, realm change,
+first-login Kerberos keys) is done. Do not plan a production migration
+date around it yet.
+</Callout>
+
+<a id="radius-kerberos"></a>
+
+## 7. RADIUS and Kerberos expectations
+
+FreeRADIUS authenticates against the active directory backend with
+`rlm_ldap` bind-as-user PAP. The supported 802.1X methods are
+**EAP-TTLS/PAP and EAP-TLS**. **MS-CHAPv2 is not supported** in either
+tier (it would require AD-trust NT hashes, which Axonwall deliberately
+does not configure), so PEAP/MS-CHAPv2 supplicant profiles will not work.
+Kerberos is enterprise-only via FreeIPA; there is no lightweight KDC,
+keytab on-ramp, or lightweight NFS `sec=krb5`.
+
+<a id="not-shipped"></a>
+
+## 8. Explicitly not shipped
+
+- **VOIP/PBX:** dropped from this program and handled separately. No
+  Asterisk/FreeSWITCH plugin or chart ships; HA pages that mention VoIP
+  call failover describe network traffic continuity, not a PBX feature.
+- **Lightweight Kerberos:** skipped by decision (above).
+- **Enterprise mail:** scaffold only, engine unchosen — see
+  [DNS authority & mail](/docs/dns-authority-mail).
+- **Live-cluster proof:** FreeIPA runtime, replica join, backup/restore,
+  consumer cutover, and migration rehearsal are all unverified on live
+  hardware until the spikes and live steps run.

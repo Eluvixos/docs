@@ -1,0 +1,124 @@
+# DNS authority & mail gateway
+
+The lightweight DNS and mail tiers are host plugins; the enterprise tiers
+plug into the same backend-selection model (see
+[Identity tiers & FreeIPA](/docs/identity-tiers-freeipa)). Clients never
+change where they point: Unbound stays the client-facing resolver, and
+the mail gateway stays the edge MX filter in both tiers.
+
+<Callout type="warning" title="Status boundary: compilers merged, live proof pending">
+The `dns-authority` and extended `mail-gateway` compilers, DesiredState
+sections, daemon status, and console surfaces are merged. Live proof
+(named answers, Kea D2 lease registration, submission auth, DKIM
+verification, relay delivery) still needs a live box, and per-flavor
+distro packaging is unverified. Enterprise mail is a scaffold only (see
+below) — it does not deploy mailboxes.
+</Callout>
+
+<a id="dns-authority"></a>
+
+## 1. dns-authority: BIND9 authoritative + Unbound resolver
+
+The `dns-authority` plugin (`provides: [dns-authority]`, disabled by
+default) runs **BIND9 authoritative-only on side port 5354**
+(`dnsAuthority.listenPort`, loopback-intended; validation requires it to
+differ from the Unbound resolver port). Unbound remains client-facing —
+filtering, DoT forwarding, and DNSSEC validation are unchanged — and
+forwards internal zones to BIND. BIND refuses recursion by design;
+clients never query it directly.
+
+- **Static zones** regenerate from DesiredState (`dnsAuthority.zones`)
+  plus records other plugins declare they own. Zone names must be a real
+  subdomain or `home.arpa`, never `.local`.
+- **Dynamic subdomain** (`dhcp.<zone>` by default,
+  `dnsAuthority.dynamicSubdomain`; empty disables it) and **reverse
+  zones** (`dnsAuthority.reverseZones`) are journalled separately and
+  seeded once, so compiler regeneration never overwrites DHCP-registered
+  names.
+- **Kea D2 DDNS:** lease hostnames register into the dynamic/reverse
+  zones over RFC 2136 with a daemon-generated, persisted TSIG key
+  (`dnsAuthority.tsigKeyName`, default `axonwall-ddns`; only the key name
+  is in DesiredState). Fail-closed: without the TSIG secret, no update
+  policy and no Kea D2 config are emitted. Kea D2 listens on loopback
+  UDP 53001 for name-change requests.
+- **Secondaries:** `dnsAuthority.secondaryServers` get AXFR (TSIG-keyed
+  when a key exists) and NOTIFY. In the enterprise tier, host BIND stays
+  as secondary of the FreeIPA identity zone so identity DNS survives a
+  cluster outage; the Unbound forward flips from local BIND to FreeIPA
+  BIND at takeover, and rollback is the reverse flip.
+- Defaults: `dnsAuthority.backend: bind9`, `defaultTtl: 3600`.
+
+<a id="records"></a>
+
+## 2. Record declarations
+
+Plugins declare the DNS records they own (name, type, value, TTL, owner
+capability) and the active DNS backend renderer publishes them — BIND
+zone generation in the lightweight tier, FreeIPA records in the
+enterprise tier — so a takeover re-renders the same declarations instead
+of hand-rolling records twice. Ownership conflicts are
+**first-wins + warning**: the first declaration stands, the clash is
+surfaced, and another capability's record is never silently overwritten.
+Mail declares MX/SPF/DKIM/DMARC/autoconfig/submission SRV; identity
+declares `_ldap`/`_kerberos`/`_kpasswd`/`ipa-ca` SRV records.
+
+<a id="mail-gateway"></a>
+
+## 3. mail-gateway: submission, DKIM, relay — no mailboxes
+
+The `mail-gateway` plugin (`provides: [mail]`, disabled by default) is
+Postfix + Rspamd + Redis + auth-only Dovecot. It is a relay/submission
+gateway with **no mailboxes**: no IMAP, no POP3, no local delivery store,
+in either tier. In the enterprise tier it stays as the **edge MX
+filtering gateway** in front of the mailbox stack, so queue absorption
+and the single Rspamd policy survive cluster downtime.
+
+- `mailGateway.smtpPort` (default 25) drives both the Postfix listener
+  (generated `master.cf`) and the firewall rule.
+- **Submission:** `submissionEnabled` (587, STARTTLS) and/or
+  `smtpsEnabled` (465, implicit TLS), TLS required. SASL is auth-only
+  Dovecot `auth_bind` against the active directory backend — OpenLDAP
+  lightweight, FreeIPA enterprise, one mechanism both ways.
+  `senderLogins` fences each login to its own addresses
+  (`reject_sender_login_mismatch`). Fail-closed: no submission listener
+  until the daemon supplies a valid directory binding, and empty
+  `senderLogins` blocks authenticated sending rather than opening relay.
+- **DKIM:** `dkimEnabled` signs via Rspamd (requires `rspamdEnabled`),
+  selector `mailGateway.dkimSelector` (default `axonwall`); the key is
+  daemon-generated and persisted, rotation is by selector, and the DKIM
+  TXT record is declared only once a real key exists — never a
+  placeholder.
+- **Relay:** `relayhost`/`relayPort` (default 587) smart-host;
+  `relaySecretRef` names the daemon-persisted credential (never a
+  DesiredState value), and a credentialed relay forces outbound TLS
+  `encrypt`.
+- **Records:** SPF default `v=spf1 mx -all`, DMARC default policy `none`
+  (`mailGateway.dmarcPolicy`), plus MX/autoconfig/submission SRV
+  declarations per the record mechanism above.
+- Submission/SMTPS firewall rules are LAN-scoped by default.
+
+<a id="enterprise-mail"></a>
+
+## 4. Enterprise mail: scaffold only, engine unchosen
+
+The enterprise mailbox tier is **not deployable today**. What merged is a
+scaffold: the `enterprise-mail` manifest (`provides: [mail]`), the
+`enterpriseMail` DesiredState section (namespace default
+`enterprise-mail`, mailbox storage default 50 GiB, DKIM selector default
+`enterprise`), compiler shapes, and a console placeholder. The compiler
+emits no chart reference, there is no allowlist entry, and
+`deployable: false` is test-pinned. Selecting
+`mailGateway.backend: enterprise` records operator intent; it does not
+deploy mailboxes, and validation requires core-k3s plus
+`enterpriseMail.enabled` so the selected backend is never silently
+unbound.
+
+The engine is deliberately unchosen pending the LDAP spike between
+**mailcow** and **docker-mailserver**. **BillionMail was evaluated and
+disqualified** — internal-database-only auth (no LDAP), telemetry
+phone-home without opt-out, an installer that downloads executables with
+certificate checking disabled, docker.sock/NET_ADMIN requirements, and
+no release for roughly a year — so it will not be the enterprise mail
+engine. When the winner lands, it ships as an own Helm chart behind the
+mail gateway edge; takeover is then an MX/SPF/DKIM-selector/autoconfig
+record flip, with the gateway staying in front.

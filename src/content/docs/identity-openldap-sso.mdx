@@ -1,5 +1,14 @@
 # Unified Appliance Identity: OpenLDAP, Role Shells & Enterprise SSO
 
+<Callout type="info" title="This page is the lightweight tier">
+This guide covers the default lightweight tier (`directory-ldap` host
+OpenLDAP). The enterprise tier — FreeIPA directory/Kerberos/CA as a Helm
+chart in k3s, super-mode topology, naming policy, and the OpenLDAP to
+FreeIPA migration — is in
+[Identity tiers, super mode & FreeIPA](/docs/identity-tiers-freeipa).
+Kerberos is enterprise-only; there is no lightweight KDC.
+</Callout>
+
 Axonwall eliminates fragmented credential silos across the Web Console, SSH/serial CLI, ZFS SMB/NFS shares, FreeRADIUS 802.1X, VPN tunnels, and Kubernetes SecOps apps. Lean Core installations authenticate administrators locally via RBAC + `/bin/bash` (or `/usr/bin/zsh` when `cli-workstation` is installed); enabling the opt-in **`directory-ldap` OpenLDAP (`slapd`) + SSSD** plugin (or `enterprise-ngfw` Starter Pack) paired with `enterprise-sso` and `identity-aware-proxy` unlocks federated OIDC/SAML, Zero-Trust IAP, and `axonwall-opshell`.
 
 <a id="openldap-sssd"></a>
@@ -10,7 +19,7 @@ When the `directory-ldap` plugin is enabled, `DirectoryManager` (`apps/axonwalld
 
 **Automatic Base DN & ppolicy Enforcement**
 
-`DeriveBaseDN()` converts `system.domain` into an RFC 2247 Base DN (e.g. `fw.corp.local` &rarr; `dc=fw,dc=corp,dc=local`). `IdentityConfigSchema` programs OpenLDAP's `ppolicy` overlay with minimum password length (default `12`), brute-force lockout (`5` failures &rarr; `900s` lockout), password history (`5`), and optional max age.
+`DeriveBaseDN()` converts `system.domain` into an RFC 2247 Base DN (e.g. `identity.example.com` &rarr; `dc=identity,dc=example,dc=com`). New identity must use a real subdomain or `home.arpa`, never `.local` — existing `.local` installs stay lightweight-only or migrate as a rebuild into a new realm (see [naming policy](/docs/identity-tiers-freeipa#naming)). `IdentityConfigSchema` programs OpenLDAP's `ppolicy` overlay with minimum password length (default `12`), brute-force lockout (`5` failures &rarr; `900s` lockout), password history (`5`), and optional max age.
 
 **SSSD NSS/PAM, SSH Keys & Root SSH Lockdown**
 

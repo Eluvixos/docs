@@ -1,0 +1,79 @@
+# Quick certs (mkcert)
+
+Quick certs are a lab/internal certificate facility built on mkcert: an
+admin mints leaf certificates for internal names from a daemon-custodied
+mkcert root, and clients that installed that root trust them. It is
+explicitly **not the production cert pipeline** — ACME, Dogtag (FreeIPA),
+and step-ca-class internal CAs are that.
+
+<Callout type="warning" title="The root is name-unconstrained and there is no revocation">
+Anyone holding `rootCA-key.pem` can mint a certificate for **any** name,
+trusted by every client that installed the root. There is no CRL/OCSP
+and no auto-renewal; leaves are long-lived (about 2 years 3 months) and
+the root about 10 years. Treat root-key custody as total client-trust
+custody. Rotation means a new root plus every client re-trusting it;
+certificates from the old root keep working until expiry.
+</Callout>
+
+<a id="custody"></a>
+
+## 1. Custody and defaults
+
+- The plugin/facility is disabled by default (`quickCerts.enabled:
+  false`).
+- `CAROOT` lives under daemon state (`/var/lib/axonwall/mkcert` by
+  default), directory mode 0700, `rootCA-key.pem` mode 0600 root-only.
+- The root is generated **lazily on first use** — never at install, never
+  default-shipped. An incomplete CAROOT (cert/key mismatch) refuses to
+  regenerate silently.
+- Keep the root key out of backups by default: a key in a backup is the
+  root in the backup. The root certificate is the part clients install.
+- This root is separate from the appliance-internal LDAPS CA and from
+  FreeIPA's Dogtag CA; minting convenience does not consolidate them.
+
+<a id="minting"></a>
+
+## 2. Minting and SAN policy
+
+Minting is admin-only (console/daemon API) and every issuance lands in an
+audit registry (names, serial, expiry, requester, timestamp); expiry is
+surfaced in status. Certificate + key are delivered once over the
+authenticated channel; the registry keeps metadata only.
+
+SAN policy defaults to **internal-only** (`quickCerts.sanPolicy:
+internal`): the configured `quickCerts.internalDomain` (a real subdomain
+or `home.arpa`, never `.local`), plus `home.arpa` names and private IPs.
+Public IPs and outside names are refused. Widening to `unrestricted`
+requires the explicit `quickCerts.widenedAcknowledged` acknowledgement
+that the name-unconstrained root can then issue for any name, and
+unrestricted mints carry a warning.
+
+<a id="limits"></a>
+
+## 3. Limits, stated plainly
+
+- No revocation, no CRL/OCSP, no auto-renewal, long-lived leaves.
+- Every trusting client must install the root; per-OS/browser trust
+  instructions are in the console surface.
+- Live mint/serve/trust-install proof still needs a live box with the
+  distro mkcert binary; the merged code and its negative controls
+  (non-admin mint, SAN policy, CA-purpose refusal) are what is verified
+  today.
+
+<a id="freeipa-ca"></a>
+
+## 4. Quick certs and FreeIPA
+
+**mkcert cannot sign a FreeIPA external CA.** FreeIPA's external-CA flow
+needs the external root to sign the IPA CA CSR into a subordinate CA
+certificate (`CA:true`, keyCertSign). mkcert's issuance — including CSR
+signing — is leaf-only, and its root is pathlen-0, so a subordinate
+beneath it would fail path validation anyway. The daemon and chart
+refuse mkcert as an external-CA signer with that explanation; use a real
+CA (AD CS, step-ca, or an operator root) for external mode.
+
+What mkcert **can** do is mint the HTTP/LDAP **leaf** certificates for
+FreeIPA CA-less mode (`freeipa.caMode: ca-less`,
+`caLessLeafSource: mkcert`) in lab/small deployments — with manual
+renewal, no certmonger tracking, and every client trusting the mkcert
+root. See [Identity tiers & FreeIPA](/docs/identity-tiers-freeipa).
