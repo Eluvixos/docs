@@ -160,4 +160,13 @@ To connect an AxonWall node to external WireGuard endpoints (such as a remote El
 
 - Open **VPN → WireGuard VPN** (`/vpn/wireguard`) → **Additional WireGuard Connections**.
 - Upload or paste a standard `wg-quick` `.conf` file into `wg1`–`wg99` and click **Parse, Import & Apply**.
-- AxonWall automatically strips `DNS` directives (to protect `/etc/resolv.conf`), selects a non-conflicting `ListenPort` if omitted, and warns if `AllowedIPs` contains `0.0.0.0/0` or `ListenPort = 51820`.
+- AxonWall automatically strips `DNS` directives (to protect `/etc/resolv.conf`), joins multi-`Address` lines, preserves `Table`, defaults imported client tunnels (`role: client`) to outbound masquerade-only isolation, and warns if `AllowedIPs` contains `0.0.0.0/0` or `ListenPort = 51820`.
+
+---
+
+## DeckNexus Self-Service Portal (`/vpn/decknexus`)
+
+`decknexus` is an opt-in (`defaultEnabled: false`) extension plugin that depends on `directory-ldap` and `headscale`. When enabled via **System → Plugins** or **VPN → DeckNexus Portal** (`/vpn/decknexus`):
+
+- Account signup, password reset, password change, and SSH key management remain disabled (`false`) unless explicitly opted in, while self-service device registration respects `maxDevicesPerUser`.
+- Inbound WAN HTTPS (`TCP 443`) to Caddy stays closed in `nftables` unless `exposeWanHttps` is explicitly enabled.
