@@ -449,3 +449,49 @@ observability:
 # Central K3s Storage Host:
 # helm upgrade --install axonwall-analytics deploy/k8s/helm/axonwall-analytics \\
 #   -f deploy/k8s/helm/axonwall-analytics/values-standard.yaml --namespace axonwall-analytics --create-namespace`} />
+
+<a id="alerting-synthetic-glitchtip"></a>
+
+## 10. High-Level Alerting, Synthetic Probing &amp; Error Tracking
+
+In addition to eBPF, VictoriaMetrics, and NetFlow telemetry, AxonWall provides three opt-in Kubernetes monitoring plugins managed from **Reporting → Alerting &amp; Status** (`/reporting/alerting`) or `/etc/axonwall/system.yaml`:
+
+| Plugin ID | Components | Key Capabilities |
+| :--- | :--- | :--- |
+| `gatus-ntfy` | Gatus (`v5.16.0`) + ntfy (`v2.11.0`) | Blackbox HTTP status, TLS certificate expiration (`[CERTIFICATE_EXPIRATION]`), TCP (`:636` LDAPS), Headscale (`:8444`), and ICMP VIP/Edge-UKI checks auto-discovered from `DesiredState`, wired to self-hosted `ntfy` push notifications plus optional Discord/Slack webhooks. |
+| `alert-stack` | Alertmanager + `vmalert` + K8s Event Watcher | Groups and deduplicates alerts from VictoriaMetrics SLO rules (`AxonwallNodeDown`, `AxonwallDiskHigh`, `AxonwallPodCrashLooping`, `AxonwallCertExpiringSoon`) alongside a least-privilege `k8s-event-watcher` CronJob alerting on `CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`, and unready `cert-manager` certificates. |
+| `glitchtip` | GlitchTip (`v4.2`) + PostgreSQL + Valkey | Sentry-SDK-compatible frontend/backend error tracker (`ENABLE_USER_REGISTRATION=False` by default) capturing React client errors and server API exceptions on `axonwall-zfs-local` storage. |
+
+<CodeBlock title="/etc/axonwall/system.yaml — gatusNtfy, alertStack, and glitchtip" language="yaml" code={`gatusNtfy:
+  enabled: true
+  namespace: monitoring
+  gatusHostname: status.axonwall.local
+  ntfyHostname: ntfy.axonwall.local
+  ntfyTopic: axonwall-alerts
+  tlsIssuer: mkcert-ca-issuer
+  certExpiryWarnHours: 168
+  autoDiscoverFromState: true
+  endpoints:
+    - name: Portal Login
+      group: portals
+      url: https://portal.axonwall.com/login
+      interval: 60s
+      conditions: ["[STATUS] == 200", "[CERTIFICATE_EXPIRATION] > 168h"]
+
+alertStack:
+  enabled: true
+  namespace: monitoring
+  alertmanagerHostname: alerts.axonwall.local
+  tlsIssuer: mkcert-ca-issuer
+  enableVmAlert: true
+  enableK8sEventWatcher: true
+  victoriaMetricsUrl: http://10.80.0.200:8428
+
+glitchtip:
+  enabled: true
+  namespace: monitoring
+  hostname: errors.axonwall.local
+  tlsIssuer: mkcert-ca-issuer
+  storageClass: axonwall-zfs-local
+  postgresStorageSize: 10Gi
+  enableRegistration: false`} />
