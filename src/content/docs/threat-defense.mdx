@@ -1,6 +1,6 @@
 # Threat Defense & DNS Intelligence
 
-Axonwall implements a multi-layered perimeter security engine combining core XDP volumetric flood mitigation, dynamic `nftables` IP blocklist & GeoIP sets, an autonomous `Unbound RPZ` DNS sinkhole, plus opt-in Suricata 7+ IPS (`suricata-ids`) and CrowdSec (`crowdsec-bouncer`) via the `enterprise-ngfw` Starter Pack.
+Axonwall implements a multi-layered perimeter security engine combining core XDP volumetric flood mitigation, dynamic `nftables` IP blocklist & GeoIP sets, an autonomous `Unbound RPZ` DNS sinkhole, opt-in **Fail2ban** extensible service banning (`fail2ban`), plus opt-in Suricata 7+ IPS (`suricata-ids`) and CrowdSec (`crowdsec-bouncer`) via the `enterprise-ngfw` Starter Pack.
 
 <a id="threat-feeds"></a>
 
@@ -66,7 +66,7 @@ Public blocklists often contain hundreds of thousands of redundant subdomains (e
         enabled: true
     allowlistDomains:
       - telemetry.microsoft.com
-    customBlockedDomains:
+    blacklist:
       - malware-c2.com
       - phishing-login.net`} />
 
@@ -131,6 +131,10 @@ geoip:
     - IR
   applyToInterfaces:
     - wan`} />
+
+### Fail2ban Intrusion Prevention (`/security/fail2ban`)
+
+Enable the `fail2ban` plugin to protect core appliance services (`sshd`, `axonwall-console`, `axonwall-controller`, `recidive`) alongside enabled plugin jails (`axonwall-slapd` for `directory-ldap`, `axonwall-headscale` for `headscale`, `haproxy-http-auth` for `haproxy`, and `postfix`/`postfix-sasl` for `mail-gateway`). The compiler renders `/etc/fail2ban/jail.d/axonwall.conf` and `/etc/fail2ban/filter.d/axonwall-*.conf` with matching `banaction` policies (`nftables-multiport`/`nftables-allports` or `iptables-multiport`/`iptables-allports`), `recidive` repeat-offender enforcement, `jailOverrides`, and live ban/unban control via `/api/v1/security/fail2ban`.
 
 <Callout type="info" title="Autonomous AI Tactical Leases &amp; Ring-0 XDP Fast-Drop via MCP">
 Security operations agents and LLM SecOps workflows can issue both **TTL-bounded nftables IP blackhole / DNS sinkhole leases** and **pre-sk_buff Dual-Stack IPv4/IPv6 + LPM Trie CIDR XDP_DROP bans** (`mcp_xdp_fast_drop` / `axonwallctl ebpf xdp-drop`) with built-in RFC 1918 & management-session anti-lockout guards through the 25-tool Axonwall MCP server. See [/docs/mcp-ai-control](/docs/mcp-ai-control) for full tool schemas and lease lifecycles.

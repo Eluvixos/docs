@@ -116,9 +116,11 @@ version-pinned, allowlisted). Chart facts from the merged code:
   fails closed until the operator supplies a destination and encryption
   key secret; restore is same-host/same-version operator procedure.
 - Exposure is by SAN-valid FQDN (HAProxy TCP fronting on the VRRP VIP for
-  389/636/88/464, web UI via ingress). Dogtag internal ports
-  7389/8443/9443 are never exposed. Kerberos and the web UI cannot be
-  disabled — there is no LDAP-only FreeIPA.
+  389/636/88/464, automatically opened in `nftables` when `freeipa` and `haproxy`
+  are enabled; web UI via ingress). Dogtag internal ports 7389/8443/9443 are
+  never exposed. Kerberos and the web UI cannot be disabled — there is no
+  LDAP-only FreeIPA. Host OpenLDAP plugin integration (`EnsurePluginLDAPIntegration`)
+  propagates OU/account/group provisioning failures loudly.
 
 <a id="ca-dns-scope"></a>
 

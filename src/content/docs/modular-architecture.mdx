@@ -1,6 +1,6 @@
-# Lean Router/NGFW Core & 47 Modular Plugins
+# Lean Router/NGFW Core & 64 Modular Plugins
 
-Axonwall boots with a **Lean Router/NGFW Core** on the standard `axonwall` edition: `core-firewall` (nftables + Flowtable, WireGuard, Kea DHCP, Unbound DNS) is active out of the box, while the remaining **4 Core Roles** and all **42 Extension Plugins** (47 manifests total) stay disabled until opted in individually, via **4 Curated Starter Packs**, or across zero-role `minimal` hosts.
+Axonwall boots with a **Lean Router/NGFW Core** on the standard `axonwall` edition: `core-firewall` (nftables + Flowtable, WireGuard, Kea DHCP, Unbound DNS) is active out of the box, while the remaining **4 Core Roles** and all **59 Extension Plugins** (64 manifests total) stay disabled until opted in individually, via **5 Curated Starter Packs**, or across zero-role `minimal` hosts.
 
 ## Feature & Architecture Comparison: Axonwall Converged Appliance
 
@@ -74,7 +74,7 @@ Plugins bundle SHA-256-verified archives and isolated per-plugin `bin/` trees (i
 | cli-workstation | Opt-In (`operator-diagnostics`) | system.yaml | Bundled `vim` & `neovim` Super Configurator (`axonwall-config`), Oh My Zsh + Starship shell, Tmux, `kubectl` & `helm` v3 (core falls back safely to `/bin/bash` until installed) |
 | host-malware-rootkit | Opt-In | security.yaml | Ghost-in-the-Ring 8-scanner host defense + 5-hook CO-RE BPF-LSM Ring-0 & `BPF_TOKEN` mediator (`hostDefense:`) |
 | coroot-ebpf-apm | Opt-In (`ai-observability`) | system.yaml | Zero-instrumentation Ring-0 eBPF service map, TLS uprobes, 99 Hz FlameGraphs, automated RCA, and OpenZFS ARC/ZIL correlation (`observability.ebpfApm`) |
-| suricata-ids / crowdsec-bouncer | Opt-In (`enterprise-ngfw`) | security.yaml | Inline NFQUEUE Suricata IDS/IPS signature engine and CrowdSec collaborative nftables set bouncer |
+| suricata-ids / crowdsec-bouncer / fail2ban | Opt-In (`enterprise-ngfw` / opt-in) | security.yaml | Inline NFQUEUE Suricata IDS/IPS signature engine, CrowdSec collaborative nftables set bouncer, and extensible Fail2ban daemon/plugin jail manager (`/security/fail2ban`) |
 | frr-routing / openvpn / ipsec-strongswan | Opt-In (`enterprise-ngfw` / `remote-access-vpn`) | routing.yaml / vpn.yaml | FRRouting BGP/OSPF/BFD daemon, OpenVPN SSL/TLS server, and strongSwan IKEv2 IPsec tunnels (WireGuard core ships enabled with `core-firewall`) |
 | directory-ldap / enterprise-sso / identity-aware-proxy | Opt-In (`directory-ldap` in `enterprise-ngfw`) | security.yaml | Embedded OpenLDAP `slapd` + SSSD identity store (deriving Base DN & HA server ID at runtime), OIDC/Entra/Okta SSO, and Zero-Trust reverse proxy |
 | ai-copilot / mcp-ai-control / docs-portal | Opt-In (`ai-observability`; `docs-portal` on-demand) | system.yaml | Standalone `/ai` Eluvix Copilot workspace, disabled-by-default MCP server, and RSA-4096 detached SHA-256 signature verified offline `/docs` portal (~1.2 MB tarball) |
@@ -127,7 +127,7 @@ plugins:
   - id: vigilant-octo-waffle
     enabled: true`} />
 
-<CodeBlock title="CLI Plugin Lifecycle, Starter Packs & Air-Gapped Cache (axonwallctl plugin)" language="bash" code={`# List all 5 Core Roles & 42 extension plugins (47 total) with live systemd & binary state
+<CodeBlock title="CLI Plugin Lifecycle, Starter Packs & Air-Gapped Cache (axonwallctl plugin)" language="bash" code={`# List all 5 Core Roles & 59 extension plugins (64 total) with live systemd & binary state
 axonwallctl plugin list
 
 # List or apply Curated Starter Packs cleanly

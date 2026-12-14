@@ -60,7 +60,7 @@ Choose between lightweight `flannel` (WireGuard-native) for minimalist edge appl
 
 ### Kube-Proxy-Less Cilium eBPF + Hubble
 
-When `cniPlugin: "cilium-ebpf"` is selected, `axonwalld` automatically compiles K3s with `flannel-backend: none`, `disable-network-policy: true`, and `disable-kube-proxy: true`, deploying Cilium HelmChartConfig with socket-level eBPF Service load-balancing (`kubeProxyReplacement: true`), WireGuard encryption, and Hubble L7 observability.
+When `cniPlugin: "cilium-ebpf"` is selected, `axonwalld` automatically compiles K3s with `flannel-backend: none`, `disable-network-policy: true`, `disable: [servicelb]`, and `disable-kube-proxy: true`, deploying Cilium HelmChartConfig with socket-level eBPF Service load-balancing (`kubeProxyReplacement: true`), WireGuard encryption, `CiliumLoadBalancerIPPool` / `CiliumL2AnnouncementPolicy` (`serviceLbPools`), and Hubble L7 observability. Cilium `bgpControlPlane` and `CiliumBGPPeeringPolicy` CRDs activate only when `frr-routing` (`frr.enabled && frr.bgp.enabled`) is also enabled. On default `flannel` clusters, Klipper `servicelb` remains active unless explicitly disabled, and `barebones-storage` (`k3s-storage`) profiles default `openEbs.zfsLocalPvPool` consistently to `tank/k8s`.
 
 ### On-Demand & S3 Embedded Etcd Snapshots
 
@@ -132,7 +132,7 @@ k9s --context axonwall`} />
 
 ### Browser K9s Live Explorer, Pulse & Topology Map
 
-Open [/k3s/explorer](/k3s/explorer) in the Web Console to access full browser-native K9s functionality: keyboard-driven navigation (`:po`, `:svc`, `:ing`, `:pulse`, `:topo`, `/` filter, `0..9` namespaces), `K3sCapacityRings` radial gauges, rolling live telemetry trends, Top Pod Resource Consumers scatter plots, clickable Event Reasons histograms, barycenter-ordered 5-column `Ingress → Service → Workload → Pod → Node / PVC` Traffic Flow & Node Bin-Packing heatmaps, plus HA Etcd Quorum, OpenEBS `PVC → Pod → Node` attachment graphs, Workloads Ingress traffic chains, and live SSE log streaming / interactive container `exec`.
+Open [/k3s/explorer](/k3s/explorer) in the Web Console to access full browser-native K9s functionality: keyboard-driven navigation (`:po`, `:svc`, `:ing`, `:pulse`, `:topo`, `/` filter, `0..9` namespaces), `K3sCapacityRings` radial gauges, rolling live telemetry trends, Top Pod Resource Consumers scatter plots, clickable Event Reasons histograms (with exact Kubernetes resource pluralization), barycenter-ordered 5-column `Ingress → Service → Workload → Pod → Node / PVC` Traffic Flow & Node Bin-Packing heatmaps, plus HA Etcd Quorum, OpenEBS `PVC → Pod → Node` attachment graphs, Workloads Ingress traffic chains, YAML dirty-state reset on apply, and live SSE log streaming / interactive container `exec`.
 
 ### Node Roles & Taints Modal (`/k3s/cluster`)
 

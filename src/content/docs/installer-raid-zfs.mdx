@@ -277,3 +277,11 @@ Dedicated compute and storage nodes do not need NGFW, Suricata IDS, or Samba/NFS
 **Server Control-Plane or Worker Agent Join**
 
 During installation (or via unattended `k3sStorage.role` in YAML / Cloud-Init), designate the host as either an initial control-plane `server` node or a `agent` storage worker joining an existing cluster URL with a pre-shared join token. Pair with [Custom Hardened Kernels](/docs/custom-kernel) to lock down ZFS + K3s host kernels further.
+
+<a id="release-channels"></a>
+
+## OTA Release Channels &amp; Atomic Updater Guarantees
+
+- **Seeded Channel Configuration (`/etc/axonwall/release-channel`)**: Fresh ISO and `.deb` installations seed `stable` automatically (`0644`), and operators can switch between `stable`, `beta`, and `nightly` in **System &rarr; Updates** (`/system/updates`) or via `POST /api/system/update` (`{ action: "set-channel", channel }`).
+- **Atomic Deferred Live Staging (`axonwall-update`)**: In A/B dual-root mode, `axonwall-update` validates and stages the standby partition, verifies `STAGING_OK=1` (rootfs, `/sbin/init`, kernel), arms GRUB + Slot-A mirror `grubenv`, and writes live `/usr/local/bin` binaries and `slot_versions.json` only after staging and boot arming succeed. Reboot calls (`POST /v1/system/power`) also validate power/kexec availability before arming the next boot slot.
+- **Bundled CLI &amp; Offline Telemetry**: `core-k3s/bundled.json` records `kubectl`, `crictl`, and `ctr` symlink entries alongside `bin/k3s` and `bin/k9s`, and `/system/updates` accurately renders offline fallback status for A/B, ZFSBootMenu (`zbm`), Btrfs (`btrfs`), and Rolling installations.
