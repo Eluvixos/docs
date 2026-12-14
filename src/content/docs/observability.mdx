@@ -458,7 +458,7 @@ In addition to eBPF, VictoriaMetrics, and NetFlow telemetry, AxonWall provides t
 
 | Plugin ID | Components | Key Capabilities |
 | :--- | :--- | :--- |
-| `gatus-ntfy` | Gatus (`v5.16.0`) + ntfy (`v2.11.0`) | Blackbox HTTP status, TLS certificate expiration (`[CERTIFICATE_EXPIRATION]`), TCP (`:636` LDAPS), Headscale (`:8444`), and ICMP VIP/Edge-UKI checks auto-discovered from `DesiredState`, wired to self-hosted `ntfy` push notifications plus optional Discord/Slack webhooks. |
+| `gatus-ntfy` | Gatus (`v5.16.0`) + ntfy (`v2.11.0`) | Blackbox HTTP status, TLS certificate expiration (`[CERTIFICATE_EXPIRATION]`), TCP (`:636` LDAPS), Headscale (`:8444`), and ICMP VIP/Edge-UKI checks auto-discovered from `DesiredState`, wired to self-hosted `ntfy` push notifications plus optional Matrix, Discord, and Slack alerting. |
 | `alert-stack` | Alertmanager + `vmalert` + K8s Event Watcher | Groups and deduplicates alerts from VictoriaMetrics SLO rules (`AxonwallNodeDown`, `AxonwallDiskHigh`, `AxonwallPodCrashLooping`, `AxonwallCertExpiringSoon`) alongside a least-privilege `k8s-event-watcher` CronJob alerting on `CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`, and unready `cert-manager` certificates. |
 | `glitchtip` | GlitchTip (`v4.2`) + PostgreSQL + Valkey | Sentry-SDK-compatible frontend/backend error tracker (`ENABLE_USER_REGISTRATION=False` by default) capturing React client errors and server API exceptions on `axonwall-zfs-local` storage. |
 
