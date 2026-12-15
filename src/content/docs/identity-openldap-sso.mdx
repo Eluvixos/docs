@@ -121,3 +121,13 @@ identity:
 <Callout type="tip" title="Manage Directory Users, Groups, LDAPS Sync & SSO in Web Console">
 Create and audit OpenLDAP users, upload `sshPublicKey` credentials, inspect live `syncrepl` CSN sync status, and configure OIDC/Entra/Okta role mappings at `/system/users` and `/security/zero-trust`.
 </Callout>
+
+
+## Unified Password Policy, One-Time Reset Links & DeckNexus Port-Knock Stealth
+
+AxonWall manages credential policy centrally at **Threat Defense -> Password Policy & Reset** (`/security/password-policy`):
+
+- **Force Reset on Admin Change (`forceResetOnAdminChange`, default `true`)**: Admin-initiated password resets set `pwdReset: TRUE` in OpenLDAP and require the user to set a new compliant password on next login.
+- **One-Time DeckNexus Reset Links**: Administrators can mint single-use, SHA-256-hashed reset links (`https://<decknexus.domain>/reset-password?token=...`) with configurable TTL (`resetLinkTtlMinutes`, default `30`).
+- **DeckNexus `nftables` Port-Knock Stealth**: Enabling `decknexus.portKnock` hides WAN `TCP/443` behind a 2–5 port TCP/UDP knock sequence using dynamic timeout `nftables` sets (`decknexus_knock_s1..N-1`, `decknexus_knock_allowed`).
+- **Multi-Provider Sync**: Compiles and syncs unified rules across **Axonwall Core**, **OpenLDAP (`ppolicy`)**, **FreeIPA (`krbPwdPolicy`)**, **Keycloak** (Realm `passwordPolicy` + LDAP Federation), **Authelia**, and **Linux PAM (`pwquality.conf` / `faillock.conf`)**.
