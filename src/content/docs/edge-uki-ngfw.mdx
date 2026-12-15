@@ -288,3 +288,27 @@ In addition to the [Universal ISO `edge-uki` A/B Installer](#universal-iso-uki-i
 <Callout type="tip" title="Manage from Fleet Console, Neovim TUI, or Canonical YAML">
 Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/axonwall/virt.yaml` (`axonwall-config virt` or **Compute & VMs → Hosted Edge** at `/compute/hosted-edge`), and manage bare-metal Edge UKI satellites under `fleet.nodes` in `/etc/axonwall/ha.yaml` or `/fleet`. For complete step-by-step disk flashing (`sgdisk` / `mkfs.fat` / `#cloud-config`), iPXE examples, and multi-machine join sequences, see [Deployment Topologies & Step-by-Step Guides](/docs/deployment-guides) and [Phase 2 of the Production Data Center HA Guide](/docs/deployment-guides/production-datacenter#bare-metal-uki-prep).
 </Callout>
+
+---
+
+## How Hosted Edge UKI Works with the Axonwall Host
+
+When a Hosted Edge UKI VM (such as `zeus` / `axonwall-vm-100`) runs on an Axonwall Host (such as `ichabod`), the two nodes split responsibilities cleanly:
+
+| Responsibility | Hosted Edge UKI (Zero-Shell) | Axonwall Host (Control Plane) |
+| --- | --- | --- |
+| **WAN Interface & Public IP** | Owns the active WAN link and public IP | Acts as passive VRRP backup (`trackHostedEdgeIp`) |
+| **LAN Gateway VIP** | Holds the LAN gateway VIP (e.g. `10.11.5.1/24`) while healthy | Takes over the VIP via Keepalived only if the UKI goes down |
+| **Shell / Local Editing** | **Zero-Shell**: no SSH (`22` refused) and no local config editing | Full CLI (`axonwallctl`), Web UI (`:2966`), OpenLDAP, K3s, VMs |
+| **Firewall & NAT Rules** | Enforces the compiled `nftables` ruleset pushed over mTLS | Source of truth (`/etc/axonwall/firewall.yaml`, `state.json`) |
+
+### Making Firewall & Port-Forward Changes
+
+Always configure firewall and NAT rules on the **Axonwall Host** (via Web UI or `/etc/axonwall/virt.yaml` + `/etc/axonwall/firewall.yaml`, followed by `axonwallctl apply`), never directly on the Edge UKI:
+
+1. **Add WAN port forwards to `hostedEdge.portForwards` in `/etc/axonwall/virt.yaml`**: `axonwall-controller`'s `syncSatelliteDesiredState` compiles the Edge UKI's `nftables` DNAT and forward rules directly from `hostedEdge.portForwards` (`proto`, `wanPort`, `targetIp`, `targetPort`, `comment`). Entries only in `/etc/axonwall/firewall.yaml` do not open ports on the Hosted Edge UKI.
+2. **Apply on the host**: Running `axonwallctl apply` (or clicking **Apply** in the Web UI) compiles the bundle on the host and pushes the updated `DesiredState` over mTLS (`[SubordinateSync] Pushed updated DesiredState over mTLS to Hosted Edge UKI` / `POST /api/v1/fleet/sync`) to the Edge UKI automatically.
+
+### Single-Node Hosted Edge VRRP Failover
+
+When an Axonwall Host runs Hosted Edge UKI failover with no peer Axonwall Host (`peerAddress: ""`), Keepalived's `BACKUP` state only means the Edge UKI is healthy and holding the LAN gateway VIP. The Axonwall Host itself remains the **`master`** for identity (OpenLDAP), Headscale, and configuration authority (`ha.nodeRole: master`, `ha.role: master`).
