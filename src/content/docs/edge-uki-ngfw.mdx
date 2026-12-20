@@ -312,3 +312,138 @@ Always configure firewall and NAT rules on the **Axonwall Host** (via Web UI or 
 ### Single-Node Hosted Edge VRRP Failover
 
 When an Axonwall Host runs Hosted Edge UKI failover with no peer Axonwall Host (`peerAddress: ""`), Keepalived's `BACKUP` state only means the Edge UKI is healthy and holding the LAN gateway VIP. The Axonwall Host itself remains the **`master`** for identity (OpenLDAP), Headscale, and configuration authority (`ha.nodeRole: master`, `ha.role: master`).
+
+---
+
+## Hosted Edge UKI Cutover Runbook
+
+Follow this repeatable sequence to promote an Axonwall Host (for example, `cosmo`) to host a subordinate Edge NGFW UKI VM (`jukiter` / `axonwall-vm-100`) without losing LAN/WAN connectivity.
+
+### 1. Install and Verify Required Host Plugins
+
+Enable the hypervisor and fleet plugins **before** generating or applying `hostedEdge` configuration. If live apt installation is required on an online Debian host, ensure the daemon drop-in sets `AXONWALL_ALLOW_LIVE_PLUGIN_INSTALL=1`.
+
+<CodeBlock language="bash" code={`axonwallctl plugin enable libvirt
+axonwallctl plugin enable high-availability
+axonwallctl plugin enable fleet-controller
+axonwallctl plugin enable core-virt
+
+# Confirm libvirtd is healthy before proceeding
+virsh uri`} />
+
+### 2. Initialize Canonical Hosted Edge YAML
+
+Use `axonwallctl edge init` instead of hand-editing `virt.yaml`, `interfaces.yaml`, and `ha.yaml`. Pass `--clone-wan-mac` whenever the upstream ISP binds DHCP leases to a single MAC address per port.
+
+<CodeBlock language="bash" code={`# Preview generated YAML without writing to disk
+axonwallctl edge init \\
+  --hostname cosmo \\
+  --edge-hostname jukiter \\
+  --wan eth0 \\
+  --lan eth1 \\
+  --lan-cidr 10.46.49.0/24 \\
+  --runtime libvirt \\
+  --clone-wan-mac \\
+  --dry-run
+
+# Write normalized domain YAML files
+axonwallctl edge init \\
+  --hostname cosmo \\
+  --edge-hostname jukiter \\
+  --wan eth0 \\
+  --lan eth1 \\
+  --lan-cidr 10.46.49.0/24 \\
+  --runtime libvirt \\
+  --clone-wan-mac`} />
+
+### 3. Rotate the Hub TLS Certificate SANs
+
+`axonwall-rotate-hub-cert` reads `hostedEdge.lan.hostAddress` from `/etc/axonwall/virt.yaml` and includes it alongside the hostname and live global IPs so the Edge UKI can complete mTLS verification against the host.
+
+<CodeBlock language="bash" code={`axonwall-rotate-hub-cert
+openssl x509 -in /etc/axonwall/certs/hub.crt -noout -ext subjectAltName`} />
+
+### 4. Run Preflight Checks & Cut Over
+
+`axonwallctl apply` automatically invokes `axonwallctl edge preflight` when `hostedEdge.enabled` transitions from `false` to `true` (override only in emergencies with `--skip-preflight`).
+
+<CodeBlock language="bash" code={`axonwallctl edge preflight
+axonwallctl validate
+axonwallctl apply`} />
+
+### 5. Post-Cutover Verification
+
+<CodeBlock language="bash" code={`# Confirm VM 100 is running under libvirt
+virsh list --all
+
+# Confirm the daemon logged syncedSatellites >= 1 (not 0 connected subordinates)
+journalctl -u axonwalld -n 40 | grep SubordinateSync
+
+# Confirm DNS resolver bound to the host LAN address (e.g. 10.46.49.2:53)
+ss -lunp | grep :53`} />
+
+### Canonical YAML Reference
+
+Key schema fields for a Hosted Edge host (all other keys trigger warnings in `axonwallctl validate`):
+
+<CodeBlock title="/etc/axonwall/virt.yaml" language="yaml" code={`hostedEdge:
+  enabled: true
+  runtime: libvirt
+  hostname: jukiter
+  placement: hosted
+  wan:
+    hostDevice: eth0
+    bridgeName: br-wan
+    attachMode: bridge
+    macAddress: "68:1d:ef:31:f4:21"   # cloned permanent MAC of eth0
+    ipv4Mode: dhcp
+    ipv6Mode: auto
+  lan:
+    bridgeName: br-lan
+    hostDevices:
+      - eth1
+    edgeAddress: 10.46.49.1/24
+    hostAddress: 10.46.49.2/24
+    ipv6Mode: delegated
+  portForwards:
+    - proto: udp
+      wanPort: 51280
+      targetIp: 10.46.49.2
+      targetPort: 51280
+      comment: wireguard-site2site`} />
+
+<CodeBlock title="/etc/axonwall/interfaces.yaml" language="yaml" code={`interfaces:
+  - name: lan
+    device: eth1
+    role: lan
+    type: static
+    ipv4Address: 10.46.49.2/24
+    ipv4Gateway: 10.46.49.1
+    dhcpServer: false
+    enabled: true`} />
+
+<CodeBlock title="/etc/axonwall/ha.yaml" language="yaml" code={`ha:
+  enabled: true
+  nodeRole: master
+  peerAddress: ""`} />
+
+### WireGuard Site-to-Site Return Routes
+
+When linking two Hosted Edge sites over WireGuard (for example, `cosmo` at `10.46.49.2` and `ichabod` at `10.11.5.2`):
+
+1. Add UDP `51280` forwarding to `hostedEdge.portForwards` in `/etc/axonwall/virt.yaml` on each site host pointing to the host LAN IP (`10.46.49.2` / `10.11.5.2`).
+2. Add return routes for the remote LAN CIDR via the local host IP in `hostedEdge.routes` (in `/etc/axonwall/virt.yaml`) so the Edge UKI routes inter-site traffic back to `wg0` on the host instead of out the WAN interface.
+3. Run `axonwallctl apply` on each host and verify `syncedSatellites >= 1` in `[SubordinateSync]` logs.
+
+### Pitfalls & Troubleshooting
+
+| Symptom | Root Cause | Prevention / Fix |
+| --- | --- | --- |
+| Edge UKI gets no WAN DHCP lease | ISP binds 1 MAC per port; synthetic VM MAC rejected | Use `--clone-wan-mac` in `axonwallctl edge init` so `hostedEdge.wan.macAddress` matches `ethtool -P <wan>` |
+| Edge UKI fails mTLS check-in | `hub.crt` missing `IP:<hostAddress>` or `DNS:<hostname>` SAN | Run `axonwall-rotate-hub-cert` (now automatically parses `hostedEdge.lan.hostAddress` from `virt.yaml`) |
+| `virsh list --all` empty / cutover fails | `libvirt` plugin not installed before enabling `hostedEdge` | Run `axonwallctl plugin enable libvirt` and verify `virsh uri` (enforced by `axonwallctl edge preflight`) |
+| Route / gateway silently missing | Mistyped YAML key (e.g. `gateway:` instead of `ipv4Gateway:`) | Check `axonwallctl validate` warnings for unknown/stripped keys |
+| OpenLDAP / config writes rejected | `ha.nodeRole` set to `backup` on a single-node Hosted Edge host | Keep `ha.nodeRole: master` in `/etc/axonwall/ha.yaml` (`peerAddress: ""`) |
+| Plugin install skipped on live host | Missing live package install flag | Set `AXONWALL_ALLOW_LIVE_PLUGIN_INSTALL=1` in the `axonwalld` systemd drop-in |
+| `[SubordinateSync]` claims push succeeded with no UKI connected | Previously ignored `syncedSatellites: 0` | Check `journalctl -u axonwalld` — logs now report exact `syncedSatellites` count |
+| Unbound not answering on new host LAN IP | Service reloaded instead of restarted after IP change | Restart `unbound` (handled automatically in `axonwalld` `reloadBundleServices`) |
