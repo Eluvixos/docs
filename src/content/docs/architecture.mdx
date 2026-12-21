@@ -69,8 +69,8 @@ Axonwall decomposes its entire appliance state into **14 canonical YAML domain f
 
 | # | Canonical File | Top-Level DesiredState Keys |
 | --- | --- | --- |
-| 1 | /etc/axonwall/system.yaml | version, capabilities, system, plugins, ai, eluvix, observability, snmp, ups, acme |
-| 2 | /etc/axonwall/interfaces.yaml | interfaces, vlans, bridges, bonds, virtualIps, vrfs |
+| 1 | /etc/axonwall/system.yaml | version, capabilities, system, plugins, ai, eluvix, observability, snmp, ups, acme (Cloudflare & deSEC DNS-01) |
+| 2 | /etc/axonwall/interfaces.yaml | interfaces (MAC-pinned predictable naming), vlans, bridges, bonds, virtualIps, vrfs |
 | 3 | /etc/axonwall/firewall.yaml | aliases, rules, nat, trafficShaper |
 | 4 | /etc/axonwall/routing.yaml | gateways, gatewayGroups, routes, frr |
 | 5 | /etc/axonwall/services.yaml | dhcp, dns, ddns (Route53, Cloudflare, DuckDNS, deSEC, Linode), captivePortal, haproxy, freeradius, netbox, librenms |
@@ -81,7 +81,7 @@ Axonwall decomposes its entire appliance state into **14 canonical YAML domain f
 | 10 | /etc/axonwall/k3s.yaml | k3s, vow |
 | 11 | /etc/axonwall/virt.yaml | virt, hostedEdge |
 | 12 | /etc/axonwall/vigilante.yaml | vigilante |
-| 13 | /etc/axonwall/topology.yaml | topology (fabric graph, physical/VLAN links, lldpd, health probes & peers) |
+| 13 | /etc/axonwall/topology.yaml | topology (fabric graph, Multi-DC NetBox `dcZones` & inter-DC links, physical/VLAN links, lldpd, health probes & peers) |
 | 14 | /etc/axonwall/netflow.yaml | netflow (listeners, selfExporter, replicator, enrichment, rollups, ClickHouse, baselines) |
 
 <a id="commit-confirm"></a>

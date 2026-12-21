@@ -99,7 +99,9 @@ axonwall-tui --readonly`} />
 ## 3. Complete `axonwallctl` Subcommand Reference
 
 <CodeBlock title="axonwallctl Control-Plane CLI Commands" language="bash" code={`axonwallctl status                         # Daemon health, boot slot/BE, active roles, pending timer
-axonwallctl validate                       # Lint all 14 /etc/axonwall/*.yaml files + nft -c dry-run
+axonwallctl validate                       # Lint all 14 /etc/axonwall/*.yaml files (incl. unknown key warnings) + nft -c dry-run
+axonwallctl edge init [flags]              # Generate canonical hostedEdge virt.yaml (--dry-run preview supported)
+axonwallctl edge preflight                 # Verify libvirt/HA/fleet plugins, virsh uri, Hub TLS SANs & YAML before cutover
 axonwallctl diff                           # Structural diff between /etc/axonwall/*.yaml and live state
 sudo axonwallctl apply                     # Apply bundle with 120s Commit-Confirm auto-revert timer
 sudo axonwallctl apply --no-confirm        # Apply and commit immediately (automation / CI pipelines)

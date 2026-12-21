@@ -38,7 +38,7 @@ The Next.js Console exposes a versioned OpenAPI 3.1 specification at `/api/v1/op
 | GET / POST | /api/k3s & /api/k3s/logs/stream | Query K3s runtime & etcd snapshots, trigger cluster HA join or etcd save/restore, and stream live pod/container SSE logs for Browser K9s Live Explorer. |
 | GET / POST | /api/v1/security/threat-harvester/* | Axonwall Blackbox Threat-LLM Harvester: inspect TCX/tracepoint/uprobe telemetry (`status`), filter/review/Teacher-LLM-annotate/simulate episodes (`episodes`), stream Crypto-PAn anonymized Dual-Track `.tar.zst` bundles (`export`), and upload via AWS SigV4 (`ship`). |
 | GET / POST / DEL | /api/v1/netflow/* | NetFlow/IPFIX/sFlow Collector Studio: `status`, `query` (FQL / ClickHouse / `scope: fleet`), `stream` (SSE), `exporters`, `templates`, `alerts`, `reports` (95th-pct CSV/MD/JSON), `baselines`, `geoip/update`, `metrics` (Prometheus), and `test-inject`. |
-| GET / POST | /api/v1/topology/* | Topology Studio multi-host fabric editor: merged `fabric` graph, strict Green/Yellow/Red `probe`, phased transactional `apply`, and NetBox/LibreNMS Triad `sync`. |
+| GET / POST | /api/v1/topology/* | Topology Studio multi-host fabric editor: merged `fabric` graph, strict Green/Yellow/Red `probe`, phased transactional `apply`, NetBox/LibreNMS Triad `sync`, and Bi-Directional Multi-DC NetBox stitching (`POST /api/v1/topology/multidc`). |
 | GET / POST | /api/v1/services/\{netbox,librenms\}/* | K3s NetBox v4 DCIM/IPAM (`status`, `sync`) and LibreNMS discovery hub (`status`, `sync`, `topology`, `netbox-sync`, `webhook`). |
 | ALL | /netbox/[[...path]] | Authenticated same-origin `node:http` reverse proxy for the embedded NetBox v4 UI (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`, strips proxy host headers, rewrites `/netbox/static/` and `/netbox/media/` to NGINX Unit `/static/` and `/media/`, handles `204`/`205`/`304` null bodies). |
 | GET / POST | /api/system/users & /api/system/directory | Local POSIX user/group administration (`/api/system/users` remains active even when OpenLDAP `directory-ldap` is disabled; `/api/system/directory` fails closed with 403 when disabled). |
@@ -128,7 +128,7 @@ sudo curl -s --unix-socket /run/axonwall/agent-api.sock \\
 //    GET  /v1/ha/sync-trust              -> HA PKI enrollment, effective transport (mtls), SHA-256 fingerprints
 //    GET  /v1/system/telemetry/hardware  -> HWMON thermal/fan/voltage sensors & SFP+/QSFP optical DOM
 //    GET/POST /v1/netflow/{status,query,stream,exporters,templates,alerts,alerts/ack,reports,reports/generate,baselines,geoip/update,metrics,test-inject}
-//    GET/POST /v1/topology/{fabric,probe,apply,sync/netbox,sync/librenms}
+//    GET/POST /v1/topology/{fabric,probe,apply,sync/netbox,sync/librenms,multidc/netbox}
 //    GET/POST /v1/{netbox,librenms}/*    -> NetBox v4 & LibreNMS Triad sync, credentials, topology & alert webhooks
 //    GET/POST /v1/observability/{status,test,flush} -> Prometheus Remote-Write, VictoriaLogs shipper & zstd spool control
 //    GET/POST /v1/vpn/headscale/wan-window/{status,sync,arm} -> Dynamic nftables WAN invite window gate & knocked IPs
