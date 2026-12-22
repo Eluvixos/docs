@@ -132,3 +132,19 @@ sudo axonwallctl harvester ship`} />
 <Callout type="warning" title="HTTP &amp; Unix Socket Endpoints">
 Next.js Console API routes under `/api/v1/security/threat-harvester/{status,episodes,export,ship}` proxy authenticated RBAC sessions to `axonwalld` endpoints `/v1/security/threat-harvester/*` (including admin-gated raw `application/zstd` binary streaming).
 </Callout>
+
+<a id="edge-uki-sensor"></a>
+
+## 7. Opt-In Zero-Shell Edge UKI Sensor (`--with-plugin ebpf-threat-harvester`)
+
+Because Zero-Shell Hosted Edge UKIs run in bounded RAM without a data disk, `ebpf-threat-harvester` uses a **Sensor-on-UKI → Storage/Correlation-on-Host** split. Default slim UKIs omit the sensor entirely (compiled with `harvester_stub.go` and zero extra bytecode/RAM overhead).
+
+<CodeBlock title="Build an Edge UKI with the opt-in harvester sensor" language="bash" code={`./packaging/edge-uki/build-edge-uki.sh \\
+  --sku sku-vm-virtio \\
+  --mode full-uki \\
+  --with-plugin ebpf-threat-harvester`} />
+
+- **Opt-in build & manifest:** Merges `packaging/edge-uki/profiles/features/threat-harvester.config` (`CONFIG_NET_CLS_ACT=y`, `CONFIG_NET_SCHED=y`, `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT=y`, `CONFIG_BPF_JIT_ALWAYS_ON=y`, `CONFIG_DEBUG_INFO_BTF=y`), compiles `apps/axonwall-satellite` with `CGO_ENABLED=0` and `-tags threat_harvester`, and records `"ebpf-threat-harvester"` in `/etc/axonwall/uki-manifest.json`.
+- **Bounded drop-oldest RAM ring:** Buffers up to `4096` events (`maxBufferedEvents`) in memory and drops the oldest events under burst load or hub disconnect (`eventsDropped`). Zero JSONL or Parquet files are written on the UKI.
+- **mTLS sync & strict attribution:** The satellite advertises `"threat-harvester"` in `TELEMETRY_REPORT` capabilities, receives `SYNC_HARVESTER_CONFIG` from `axonwall-controller`, and streams `HARVESTER_EVENTS` batches over the `:2966` mTLS WebSocket (or mTLS-gated `POST /api/v1/fleet/harvester/ingest`, returning `401` without a valid fleet client cert). The controller enforces size/rate limits, ignores any spoofed `satelliteId` in the payload, and forwards events to `axonwalld` (`POST /v1/security/threat-harvester/ingest-satellite`) tagged with `satelliteId` and `site`.
+- **Graceful degradation on slim UKIs:** `GET /api/v1/fleet/subordinate/diagnose` surfaces top-level `harvesterSupported` and `harvesterActive`. On slim UKIs, `harvesterSupported` is `false` while `nftActive`, `nftConfirmed`, and `healthy` remain `true`.

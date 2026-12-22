@@ -293,7 +293,7 @@ Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/axonwall/virt.y
 
 ## How Hosted Edge UKI Works with the Axonwall Host
 
-When a Hosted Edge UKI VM (such as `zeus` / `axonwall-vm-100`) runs on an Axonwall Host (such as `ichabod`), the two nodes split responsibilities cleanly:
+When a Hosted Edge UKI VM (such as `edge-01` / `edge-01`) runs on an Axonwall Host (such as `host-01`), the two nodes split responsibilities cleanly:
 
 | Responsibility | Hosted Edge UKI (Zero-Shell) | Axonwall Host (Control Plane) |
 | --- | --- | --- |
@@ -317,7 +317,7 @@ When an Axonwall Host runs Hosted Edge UKI failover with no peer Axonwall Host (
 
 ## Hosted Edge UKI Cutover Runbook
 
-Follow this repeatable sequence to promote an Axonwall Host (for example, `cosmo`) to host a subordinate Edge NGFW UKI VM (`jukiter` / `axonwall-vm-100`) without losing LAN/WAN connectivity.
+Follow this repeatable sequence to promote an Axonwall Host (for example, `site-a`) to host a subordinate Edge NGFW UKI VM (`edge-a` / `edge-01`) without losing LAN/WAN connectivity.
 
 ### 1. Install and Verify Required Host Plugins
 
@@ -337,8 +337,8 @@ Use `axonwallctl edge init` instead of hand-editing `virt.yaml`, `interfaces.yam
 
 <CodeBlock language="bash" code={`# Preview generated YAML without writing to disk
 axonwallctl edge init \\
-  --hostname cosmo \\
-  --edge-hostname jukiter \\
+  --hostname site-a \\
+  --edge-hostname edge-a \\
   --wan eth0 \\
   --lan eth1 \\
   --lan-cidr 10.46.49.0/24 \\
@@ -348,8 +348,8 @@ axonwallctl edge init \\
 
 # Write normalized domain YAML files
 axonwallctl edge init \\
-  --hostname cosmo \\
-  --edge-hostname jukiter \\
+  --hostname site-a \\
+  --edge-hostname edge-a \\
   --wan eth0 \\
   --lan eth1 \\
   --lan-cidr 10.46.49.0/24 \\
@@ -389,7 +389,7 @@ Key schema fields for a Hosted Edge host (all other keys trigger warnings in `ax
 <CodeBlock title="/etc/axonwall/virt.yaml" language="yaml" code={`hostedEdge:
   enabled: true
   runtime: libvirt
-  hostname: jukiter
+  hostname: edge-a
   placement: hosted
   wan:
     hostDevice: eth0
@@ -429,7 +429,7 @@ Key schema fields for a Hosted Edge host (all other keys trigger warnings in `ax
 
 ### WireGuard Site-to-Site Return Routes
 
-When linking two Hosted Edge sites over WireGuard (for example, `cosmo` at `10.46.49.2` and `ichabod` at `10.11.5.2`):
+When linking two Hosted Edge sites over WireGuard (for example, `site-a` at `10.46.49.2` and `host-01` at `10.11.5.2`):
 
 1. Add UDP `51280` forwarding to `hostedEdge.portForwards` in `/etc/axonwall/virt.yaml` on each site host pointing to the host LAN IP (`10.46.49.2` / `10.11.5.2`).
 2. Add return routes for the remote LAN CIDR via the local host IP in `hostedEdge.routes` (in `/etc/axonwall/virt.yaml`) so the Edge UKI routes inter-site traffic back to `wg0` on the host instead of out the WAN interface.
@@ -447,3 +447,14 @@ When linking two Hosted Edge sites over WireGuard (for example, `cosmo` at `10.4
 | Plugin install skipped on live host | Missing live package install flag | Set `AXONWALL_ALLOW_LIVE_PLUGIN_INSTALL=1` in the `axonwalld` systemd drop-in |
 | `[SubordinateSync]` claims push succeeded with no UKI connected | Previously ignored `syncedSatellites: 0` | Check `journalctl -u axonwalld` — logs now report exact `syncedSatellites` count |
 | Unbound not answering on new host LAN IP | Service reloaded instead of restarted after IP change | Restart `unbound` (handled automatically in `axonwalld` `reloadBundleServices`) |
+
+### Opt-In Edge UKI Plugins (`--with-plugin ebpf-threat-harvester`)
+
+Default slim Edge UKIs pay zero RAM or bytecode overhead when optional plugins are omitted. To include the Ring-0 threat harvester sensor on a Zero-Shell UKI (streaming bounded `4096`-event batches over mTLS to the host `axonwalld` engine with zero local UKI disk writes), pass `--with-plugin ebpf-threat-harvester` (or add `"ebpf-threat-harvester"` to `--recipe-json` `pluginIds`):
+
+<CodeBlock title="Build an Edge UKI with the opt-in threat harvester plugin" language="bash" code={`./packaging/edge-uki/build-edge-uki.sh \\
+  --sku sku-vm-virtio \\
+  --mode full-uki \\
+  --with-plugin ebpf-threat-harvester`} />
+
+Inspect capability status via `GET /api/v1/fleet/subordinate/diagnose?satelliteId=<id>`, which reports `harvesterSupported` and `harvesterActive`. Slim UKIs report `harvesterSupported: false` while leaving `nftActive`, `nftConfirmed`, and `healthy` unaffected. See [Blackbox Threat Harvester](/docs/threat-harvester#edge-uki-sensor) for the full streaming and attribution architecture.
