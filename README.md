@@ -56,7 +56,7 @@ Node 22 — matching axonwall.com.
   vault-operator-guide) move here first, then the site's TSX guides are
   converted to MDX in batches.
 - **Later PR — offline docs bundle:** this repo's CI publishes the
-  `axonwall-docs-<version>.tar.gz` bundle the appliance's docs-portal
+  `eluvixos-docs-<version>.tar.gz` bundle the appliance's docs-portal
   plugin downloads; the signing story for that tarball is still open
   (the monorepo release flow signs it today).
 - **DNS:** the `docs.axonwall.com` CNAME record

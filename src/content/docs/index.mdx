@@ -118,19 +118,19 @@ Customize Web Console palettes, import Winnegans-compatible theme manifests and 
 
 ## Installation & Deployment
 
-EluvixOS can be installed as bare-metal appliance firmware via bootable UEFI/BIOS ISO (**Debian 13 Trixie**; Alpine Linux ISO builds are currently stopped and no Alpine ISO is published—with all **four appliance editions** unified directly inside `axonwall-debian13-amd64.iso` and selectable from the bootloader menu or installer TUI as `axonwall` (Converged NGFW), `minimal` (Reduced Attack Surface), `vault` (Immutable S3 Backup), or `k3s-storage` (Barebones K3s + OpenZFS/OpenEBS Storage Host)), deployed inside virtualization platforms (Proxmox VE, KVM, ESXi), or installed on existing Debian/Ubuntu systems via `.deb`.
+EluvixOS can be installed as bare-metal appliance firmware via bootable UEFI/BIOS ISO (**Debian 13 Trixie**; Alpine Linux ISO builds are currently stopped and no Alpine ISO is published—with all **four appliance editions** unified directly inside `eluvixos-debian13-amd64.iso` and selectable from the bootloader menu or installer TUI as `axonwall` (Converged NGFW), `minimal` (Reduced Attack Surface), `vault` (Immutable S3 Backup), or `k3s-storage` (Barebones K3s + OpenZFS/OpenEBS Storage Host)), deployed inside virtualization platforms (Proxmox VE, KVM, ESXi), or installed on existing Debian/Ubuntu systems via `.deb`.
 
 ### Option 1: Bare Metal UEFI Appliance (Recommended)
 
 Flash the EluvixOS ISO to a USB flash drive using BalenaEtcher, Rufus (DD mode), or the Linux `dd` utility:
 
 <CodeBlock title="Flash ISO to USB Drive & Verify SHA-256" language="bash" code={`# Download and verify the unified ${RELEASE_TAG} Debian 13 (NGFW, Minimal, Vault & K3s-Storage) ISO
-wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall-debian13-amd64.iso
-wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall-debian13-amd64.iso.sha256
-sha256sum -c axonwall-debian13-amd64.iso.sha256
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/eluvixos-debian13-amd64.iso
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/eluvixos-debian13-amd64.iso.sha256
+sha256sum -c eluvixos-debian13-amd64.iso.sha256
 
 # Flash to USB drive: replace /dev/sdX with your destination USB drive
-sudo dd if=axonwall-debian13-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`} />
+sudo dd if=eluvixos-debian13-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync`} />
 
 <Callout type="tip" title="Four Editions & Four Partitioning Modes: A/B Dual-Root, ZFSBootMenu (ZBM), Btrfs + Snapper, or Rolling Single-Root">
 During installation (or via
@@ -167,34 +167,34 @@ Barebones K3s + OpenZFS/OpenEBS Storage Host edition, and choose between four pa
 
 ### Option 2: Proxmox VE / KVM Cloud QCOW2 Image & Edge UKI
 
-Import the pre-built Cloud-Init QCOW2 image (`axonwall-debian13-amd64-cloud.qcow2`) or boot the stateless `axonwall-edge-sku-vm-virtio.efi` Unified Kernel Image directly into RAM:
+Import the pre-built Cloud-Init QCOW2 image (`eluvixos-debian13-amd64-cloud.qcow2`) or boot the stateless `axonwall-edge-sku-vm-virtio.efi` Unified Kernel Image directly into RAM:
 
-<CodeBlock title="Proxmox VE Cloud-Init QCOW2 Import" language="bash" code={`wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall-debian13-amd64-cloud.qcow2
+<CodeBlock title="Proxmox VE Cloud-Init QCOW2 Import" language="bash" code={`wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/eluvixos-debian13-amd64-cloud.qcow2
 qm create 9000 --name axonwall-ngfw --memory 4096 --cores 4 --net0 virtio,bridge=vmbr0 --net1 virtio,bridge=vmbr1
-qm importdisk 9000 axonwall-debian13-amd64-cloud.qcow2 local-zfs
+qm importdisk 9000 eluvixos-debian13-amd64-cloud.qcow2 local-zfs
 qm set 9000 --scsihw virtio-scsi-single --scsi0 local-zfs:vm-9000-disk-0,discard=on --ide2 local-zfs:cloudinit --boot c --bootdisk scsi0`} />
 
 ### Option 3: Official APT Repository & Debian Packages (.deb)
 
-For existing Debian 12 (Bookworm) / 13 (Trixie) or Ubuntu 24.04 LTS servers, install and keep EluvixOS updated from the GPG-signed `apt.eluvix.com` repository (`trixie` / `stable` for tagged releases, or `rolling`; companions `axonwall-minimal`, `axonwall-vault`, and `axonwall-k3s-storage` are all published). Do not add `axonwall.sources` on Dual-Root ZFS A/B ISO appliances—continue using `axonwall-update` there.
+For existing Debian 12 (Bookworm) / 13 (Trixie) or Ubuntu 24.04 LTS servers, install and keep EluvixOS updated from the GPG-signed `apt.eluvix.com` repository (`trixie` / `stable` for tagged releases, or `rolling`; companions `eluvixos-minimal`, `eluvixos-vault`, `eluvixos-beaver`, and `eluvixos-k3s-storage` are all published). Do not add `eluvixos.sources` on Dual-Root ZFS A/B ISO appliances—continue using `axonwall-update` there.
 
-<CodeBlock title="Install via Official APT Repository (apt.eluvix.com)" language="bash" code={`# Import the EluvixOS APT archive keyring and add the DEB822 source (stable: trixie, or swap to axonwall-rolling.sources)
+<CodeBlock title="Install via Official APT Repository (apt.eluvix.com)" language="bash" code={`# Import the EluvixOS APT archive keyring and add the DEB822 source (stable: trixie, or swap to eluvixos-rolling.sources)
 sudo install -m 0755 -d /usr/share/keyrings
-curl -fsSL https://apt.eluvix.com/axonwall-archive-keyring.gpg | sudo tee /usr/share/keyrings/axonwall-archive-keyring.gpg >/dev/null
-curl -fsSL https://apt.eluvix.com/axonwall.sources | sudo tee /etc/apt/sources.list.d/axonwall.sources >/dev/null
+curl -fsSL https://apt.eluvix.com/eluvixos-archive-keyring.gpg | sudo tee /usr/share/keyrings/eluvixos-archive-keyring.gpg >/dev/null
+curl -fsSL https://apt.eluvix.com/eluvixos.sources | sudo tee /etc/apt/sources.list.d/eluvixos.sources >/dev/null
 
-# Install EluvixOS (or axonwall-minimal / axonwall-vault / axonwall-k3s-storage)
+# Install EluvixOS (or eluvixos-minimal / eluvixos-vault / eluvixos-beaver / eluvixos-k3s-storage)
 sudo apt-get update
-sudo apt-get install -y axonwall
+sudo apt-get install -y eluvixos
 
 # Verify running services
 sudo systemctl status eluvixd axonwall-ui axonwall-controller`} />
 
 <CodeBlock title="Alternative: Offline Direct .deb Download" language="bash" code={`# Download and verify standalone ${RELEASE_TAG} package from GitHub Releases
-wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall_${RELEASE_VERSION}_amd64.deb
-wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall_${RELEASE_VERSION}_amd64.deb.sha256
-sha256sum -c axonwall_${RELEASE_VERSION}_amd64.deb.sha256
-sudo apt-get install -y ./axonwall_${RELEASE_VERSION}_amd64.deb`} />
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/eluvixos_${RELEASE_VERSION}_amd64.deb
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/eluvixos_${RELEASE_VERSION}_amd64.deb.sha256
+sha256sum -c eluvixos_${RELEASE_VERSION}_amd64.deb.sha256
+sudo apt-get install -y ./eluvixos_${RELEASE_VERSION}_amd64.deb`} />
 
 ### Option 4: Docker Compose Testing Container
 

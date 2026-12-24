@@ -133,7 +133,7 @@ apt-get update && apt-get install -y dosfstools util-linux qemu-utils
 
 You need two artifacts on the Proxmox host:
 1. **`axonwall-edge-sku-vm-virtio.efi`** — Single-file UEFI Unified Kernel Image (~6.4 MB) for **VM 100**.
-2. **`axonwall-debian13-amd64-cloud.qcow2`** (or `axonwall-debian13-amd64.iso`) — Full EluvixOS appliance image for **VM 101**.
+2. **`eluvixos-debian13-amd64-cloud.qcow2`** (or `eluvixos-debian13-amd64.iso`) — Full EluvixOS appliance image for **VM 101**.
 
 ### Option 2A: Download Official Release Artifacts on Proxmox
 
@@ -145,11 +145,11 @@ cd /tmp
 REL_BASE="https://github.com/Eluvixos/eluvixos/releases/download/<TAG>"
 curl -fsSLO "${REL_BASE}/axonwall-edge-sku-vm-virtio.efi"
 curl -fsSLO "${REL_BASE}/axonwall-edge-sku-vm-virtio.efi.sha256"
-curl -fsSLO "${REL_BASE}/axonwall-debian13-amd64-cloud.qcow2"
-curl -fsSLO "${REL_BASE}/axonwall-debian13-amd64-cloud.qcow2.sha256"
+curl -fsSLO "${REL_BASE}/eluvixos-debian13-amd64-cloud.qcow2"
+curl -fsSLO "${REL_BASE}/eluvixos-debian13-amd64-cloud.qcow2.sha256"
 
 sha256sum -c axonwall-edge-sku-vm-virtio.efi.sha256
-sha256sum -c axonwall-debian13-amd64-cloud.qcow2.sha256
+sha256sum -c eluvixos-debian13-amd64-cloud.qcow2.sha256
 ```
 
 ### Option 2B: Build Locally From This Repository
@@ -165,7 +165,7 @@ sudo ./packaging/cloud-image/build-qcow2.sh
 # Copy outputs to your Proxmox VE host /tmp/ directory:
 scp \
   packaging/edge-uki/output/axonwall-edge-sku-vm-virtio.efi \
-  packaging/cloud-image/output/axonwall-debian13-amd64-cloud.qcow2 \
+  packaging/cloud-image/output/eluvixos-debian13-amd64-cloud.qcow2 \
   root@10.10.0.10:/tmp/
 ```
 
@@ -200,7 +200,7 @@ qm create 101 \
   --startup "order=2,up=10"
 
 # Import Full EluvixOS QCOW2 into VM 101 and expand root/data disk
-qm importdisk 101 /tmp/axonwall-debian13-amd64-cloud.qcow2 "${STORAGE}" --format raw
+qm importdisk 101 /tmp/eluvixos-debian13-amd64-cloud.qcow2 "${STORAGE}" --format raw
 qm set 101 --scsi0 "${STORAGE}:vm-101-disk-1,discard=on,iothread=1"
 qm disk resize 101 scsi0 +32G
 qm set 101 --boot "order=scsi0"
@@ -214,7 +214,7 @@ qm set 101 --ciuser admin --cipassword "ChangeMeStrongPass!" \
 qm start 101
 ```
 
-*(Prefer installing manually from `axonwall-debian13-amd64.iso`? Replace `importdisk` with `--ide2 local:iso/axonwall-debian13-amd64.iso,media=cdrom`, create a `48G` `scsi0` disk, install onto it, and keep only one NIC on `vmbr1`.)*
+*(Prefer installing manually from `eluvixos-debian13-amd64.iso`? Replace `importdisk` with `--ide2 local:iso/eluvixos-debian13-amd64.iso,media=cdrom`, create a `48G` `scsi0` disk, install onto it, and keep only one NIC on `vmbr1`.)*
 
 Monitor firstboot until login prompt (`Ctrl+O` exits `qm terminal`):
 

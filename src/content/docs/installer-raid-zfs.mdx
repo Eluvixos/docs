@@ -8,7 +8,7 @@ Deploy unbrickable bare-metal appliances via the interactive `axonwall-console -
 
 ## Next-Gen Installer TUI, Unified Editions & Smart Tiering
 
-Booting the unified `axonwall-debian13-amd64.iso` launches `axonwall-console --install` directly on VGA and serial (`ttyS0`) consoles:
+Booting the unified `eluvixos-debian13-amd64.iso` launches `axonwall-console --install` directly on VGA and serial (`ttyS0`) consoles:
 
 **Express 1-Click vs. 5-Step Custom Wizard + Starter Packs**
 
@@ -249,7 +249,7 @@ sudo axonwall-btrfs-grub rollback 1`} />
 
 ## Minimal Reduced-Attack-Surface Edition (`minimal`)
 
-When a zero-role baseline matters most, select the **Minimal Edition** (`minimal`) in the GRUB2/ISOLINUX boot menu, `axonwall-console --install` wizard, Debian d-i preseed (`preseed-minimal.cfg`), Cloud-Init (`edition: minimal` + optional `starter_packs` for standard NGFW deploys), or install `axonwall-minimal_{RELEASE_VERSION}_amd64.deb` directly. All 5 Core Roles (including `core-firewall`) and OpenLDAP/SSSD start disabled so operators compose capabilities strictly on demand. On Standard `axonwall` installs, press `[P]` in `axonwall-console --install` (or pass `INSTALL_STARTER_PACKS` in unattended preseeds) to queue any of the 4 Curated Starter Packs (`enterprise-ngfw`, `remote-access-vpn`, `operator-diagnostics`, `ai-observability`) into `/etc/eluvixos/starter-packs.seed` for automatic first-boot provisioning.
+When a zero-role baseline matters most, select the **Minimal Edition** (`minimal`) in the GRUB2/ISOLINUX boot menu, `axonwall-console --install` wizard, Debian d-i preseed (`preseed-minimal.cfg`), Cloud-Init (`edition: minimal` + optional `starter_packs` for standard NGFW deploys), or install `eluvixos-minimal_{RELEASE_VERSION}_amd64.deb` directly. All 5 Core Roles (including `core-firewall`) and OpenLDAP/SSSD start disabled so operators compose capabilities strictly on demand. On Standard `axonwall` installs, press `[P]` in `axonwall-console --install` (or pass `INSTALL_STARTER_PACKS` in unattended preseeds) to queue any of the 4 Curated Starter Packs (`enterprise-ngfw`, `remote-access-vpn`, `operator-diagnostics`, `ai-observability`) into `/etc/eluvixos/starter-packs.seed` for automatic first-boot provisioning.
 
 **Stripped Zero-Role Baseline & Hardened Defaults**
 
