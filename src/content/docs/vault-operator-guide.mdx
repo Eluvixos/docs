@@ -320,19 +320,71 @@ Point the same Kopia/restic clients at both destinations. If the vault
 is your only copy, you have an immutable backup and a single point of
 failure at the same time.
 
+## Proxmox Backup Server Integration
+
+EluvixOS Vault supports **two complementary Proxmox backup modes** alongside its primary S3 WORM `backups` bucket:
+
+### Option 1: Embedded Native PBS (`:8007`) — Drop-In PBS Replacement
+
+Install and configure Proxmox Backup Server directly on the Vault appliance (Debian 13 Trixie) backed by a dedicated `vaultdata/pbs` OpenZFS dataset (`recordsize=1M`, `xattr=sa`):
+
+```bash
+# On the Vault appliance as root
+axonwall-vault-pbs --install-packages
+axonwall-vault-pbs --verify
+```
+
+This creates:
+- Datastore `vault` at `/var/lib/eluvixos/vault-pbs` (`vaultdata/pbs`).
+- TLS certificate synced from `/etc/eluvixos/certs/hub.{crt,key}` to `/etc/proxmox-backup/proxy.{pem,key}` (automatically refreshed on leaf renewal by `axonwall-rotate-hub-cert`).
+- Append-only API token `pve-writer@pbs!ingest` granted **only** `DatastoreBackup` (no `Datastore.Prune` or `Datastore.Modify`).
+- Daily Vault-local prune (`--keep-daily $VAULT_RETENTION_DAYS`), garbage collection, and verification jobs.
+- Firewall port `8007/tcp` opened dynamically inside `inet vault_filter pbs_ports`.
+
+Collect the Proxmox VE client credentials from `/etc/eluvixos/vault-pbs-client.env` (`0600`):
+
+```bash
+cat /etc/eluvixos/vault-pbs-client.env
+```
+
+In **Proxmox VE** (`Datacenter -> Storage -> Add -> Proxmox Backup Server`), enter:
+- **Server**: `<vault-ip-or-fqdn>`
+- **Username**: `pve-writer@pbs!ingest`
+- **Password / Token Secret**: `VAULT_PBS_TOKEN_SECRET`
+- **Datastore**: `vault` (`VAULT_PBS_DATASTORE`)
+- **Fingerprint**: `VAULT_PBS_FINGERPRINT`
+
+In **EluvixOS**, select `destinationType: 'pbs'` with the same `pbsServer` and `pbsDatastore`.
+
+### Option 2: Dedicated Unversioned S3 Bucket (`--pbs-bucket`, `:8333`) — Stateless PBS 4.2+ Backend
+
+Proxmox Backup Server 4.2+ natively supports S3 datastores, but its Garbage Collector is **not** S3 Object-Lock aware. Provision a dedicated, **unversioned** SeaweedFS bucket disjoint from `VAULT_BUCKET`:
+
+```bash
+axonwall-vault-provision --ensure --pbs-bucket pbs-chunks
+cat /etc/eluvixos/vault-pbs-s3.env
+```
+
+- `pbs-s3-writer` gets `PutObject`/`GetObject`/`DeleteObject` strictly on `pbs-chunks` and is proven via live probe `P4` to receive `HTTP 403` against the primary WORM `backups` bucket.
+- Immutability for both `pbs-chunks` and embedded `vaultdata/pbs` is enforced at the kernel layer by `axonwall-vault-zfs-hold.timer`, which creates daily recursive `vaultdata@vault-worm-YYYYMMDD` snapshots held with `zfs hold -r eluvixos_worm` for `VAULT_RETENTION_DAYS` days.
+
 ## Reference
 
 | Item | Value |
 | --- | --- |
 | S3 endpoint | `https://<vault>:8333` (TLS, appliance-CA leaf) |
 | Bucket | `backups` (default; `VAULT_BUCKET` in `/etc/eluvixos/vault.env`) |
+| Optional PBS S3 bucket | `pbs-chunks` (`VAULT_PBS_S3_BUCKET`, unversioned, no Object Lock) |
+| Optional PBS endpoint | `https://<vault>:8007` (`VAULT_PBS_ENABLED=1`, datastore `vault`) |
 | Region | `us-east-1` |
 | Default retention | Compliance, 30 days (`VAULT_RETENTION_DAYS`) |
-| Writer credential | `/etc/eluvixos/vault-writer.env` (root, 0600) — the only credential that leaves the box |
+| Writer credential | `/etc/eluvixos/vault-writer.env` (root, 0600) — the only S3 WORM credential that leaves the box |
+| PBS S3 credential | `/etc/eluvixos/vault-pbs-s3.env` (root, 0600) — scoped only to `VAULT_PBS_S3_BUCKET` |
+| PBS client credential | `/etc/eluvixos/vault-pbs-client.env` (root, 0600) — append-only `pve-writer@pbs!ingest` token |
 | Admin credential | `/etc/eluvixos/vault-admin.env` (root, 0600) — stays on the box |
 | CA certificate | `/etc/eluvixos/certs/ca.crt` (pin this; the leaf renews) |
 | S3 identity config | `/etc/eluvixos/seaweedfs-s3.json` (root:axonwall-vault, 0640) — never copy off the box |
-| Data directory | `/var/lib/eluvixos/vault` (0750, axonwall-vault) |
-| Operator knobs | `/etc/eluvixos/vault.env` (`VAULT_BUCKET`, `VAULT_RETENTION_DAYS`, `VAULT_DATA_DEVICE`, `VAULT_DATA_DEVICE_FORCE`, `VAULT_DATA_FS` on Alpine) |
-| Firewall | `/etc/nftables.conf` — default-deny input; only SSH (22) and S3 (8333) admitted |
-| Status / verify | `axonwall-vault-status`, `axonwall-vault-provision --verify` |
+| Data directories | `/var/lib/eluvixos/vault` (SeaweedFS), `/var/lib/eluvixos/vault-pbs` (embedded PBS) |
+| Operator knobs | `/etc/eluvixos/vault.env` (`VAULT_BUCKET`, `VAULT_PBS_S3_BUCKET`, `VAULT_PBS_ENABLED`, `VAULT_PBS_DATASTORE`, `VAULT_RETENTION_DAYS`, `VAULT_DATA_DEVICE`, `VAULT_DATA_DEVICE_FORCE`, `VAULT_DATA_FS` on Alpine) |
+| Firewall | `/etc/nftables.conf` — default-deny input; SSH (22), S3 (8333), and dynamic `@pbs_ports` (8007 when enabled) |
+| Status / verify | `axonwall-vault-status`, `axonwall-vault-provision --verify`, `axonwall-vault-pbs --verify`, `axonwall-vault-zfs-hold --status` |
