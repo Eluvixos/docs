@@ -24,9 +24,9 @@ const COMPARISON_METRICS: MetricSeries[] = [
   {
     label: 'Perimeter Attack Surface Hardening (0 shells / 0 LKMs / RAM-only PID 1)',
     tier1Pct: 96,
-    tier1Text: 'Virtual UKI (zeus)',
+    tier1Text: 'Virtual UKI (edge-01)',
     tier2Pct: 96,
-    tier2Text: 'Virtual UKI (zeus)',
+    tier2Text: 'Virtual UKI (edge-01)',
     tier3Pct: 100,
     tier3Text: '2x Bare-Metal UKI',
   },
@@ -149,14 +149,14 @@ export function TierComparisonCharts() {
           <tbody className="divide-y divide-[var(--theme-border)]/60 text-[var(--theme-text)]">
             <tr className="hover:bg-[var(--theme-card)]/30">
               <td className="p-3 font-semibold">Perimeter UKI</td>
-              <td className="p-3">1 virtual UKI (<code className="font-mono text-sky-300">zeus</code> VM, 256 MiB RAM)</td>
-              <td className="p-3">1 virtual UKI (<code className="font-mono text-sky-300">zeus</code> VM on Host 1)</td>
-              <td className="p-3">2 bare-metal UKIs (<code className="font-mono text-sky-300">zeus-01</code> + <code className="font-mono text-sky-300">zeus-02</code>)</td>
+              <td className="p-3">1 virtual UKI (<code className="font-mono text-sky-300">edge-01</code> VM, 256 MiB RAM)</td>
+              <td className="p-3">1 virtual UKI (<code className="font-mono text-sky-300">edge-01</code> VM on Host 1)</td>
+              <td className="p-3">2 bare-metal UKIs (<code className="font-mono text-sky-300">edge-01</code> + <code className="font-mono text-sky-300">edge-02</code>)</td>
             </tr>
             <tr className="hover:bg-[var(--theme-card)]/30">
               <td className="p-3 font-semibold">Control Master(s)</td>
-              <td className="p-3">Same host (<code className="font-mono text-emerald-300">ichabod</code>, <code className="font-mono">10.0.0.2</code>)</td>
-              <td className="p-3">1 dedicated host (<code className="font-mono text-emerald-300">ichabod</code>, <code className="font-mono">10.0.0.2</code>)</td>
+              <td className="p-3">Same host (<code className="font-mono text-emerald-300">host-01</code>, <code className="font-mono">10.0.0.2</code>)</td>
+              <td className="p-3">1 dedicated host (<code className="font-mono text-emerald-300">host-01</code>, <code className="font-mono">10.0.0.2</code>)</td>
               <td className="p-3">2 HA masters (<code className="font-mono">10.0.0.11/.12</code>, VIP <code className="font-mono">10.0.0.2</code>)</td>
             </tr>
             <tr className="hover:bg-[var(--theme-card)]/30">
@@ -173,8 +173,8 @@ export function TierComparisonCharts() {
             </tr>
             <tr className="hover:bg-[var(--theme-card)]/30">
               <td className="p-3 font-semibold">Failover Model</td>
-              <td className="p-3">Keepalived <code className="font-mono">VI_LAN_EDGE_FAILOVER</code> watches <code className="font-mono">zeus</code></td>
-              <td className="p-3">Host VRRP watches <code className="font-mono">zeus</code>; multi-node K3s pods reschedule</td>
+              <td className="p-3">Keepalived <code className="font-mono">VI_LAN_EDGE_FAILOVER</code> watches <code className="font-mono">edge-01</code></td>
+              <td className="p-3">Host VRRP watches <code className="font-mono">edge-01</code>; multi-node K3s pods reschedule</td>
               <td className="p-3">Dual-tier HA: Edge UKI VRRP + 6-plane Master HA</td>
             </tr>
             <tr className="hover:bg-[var(--theme-card)]/30">
@@ -198,7 +198,7 @@ export function HomelabPacketFlowSvg() {
           <Shield className="w-4 h-4 text-sky-400" /> Home-Lab Single-Host L2/L3 Bridge &amp; Packet Flow
         </span>
         <span className="text-[11px] font-mono text-[var(--theme-text-muted)]">
-          zeus (10.0.0.3) + VIP (10.0.0.1) + ichabod (10.0.0.2)
+          edge-01 (10.0.0.3) + VIP (10.0.0.1) + host-01 (10.0.0.2)
         </span>
       </div>
       <div tabIndex={0} role="region" aria-label="Home-lab packet flow architecture diagram" className="overflow-x-auto">
@@ -210,7 +210,7 @@ export function HomelabPacketFlowSvg() {
         >
           <title>Home-Lab All-in-One L2/L3 Packet Flow</title>
           <desc>
-            WAN traffic from ISP fiber arrives on enp2s0, crosses host-isolated bridge br-wan into QEMU VM 100 (zeus, 10.0.0.3 / VIP 10.0.0.1), exits tap-edge-lan onto br-lan with L2 nftables accept ahead of scoped flowtable, and serves host ichabod (10.0.0.2) plus physical LAN clients on enp3s0.
+            WAN traffic from ISP fiber arrives on enp2s0, crosses host-isolated bridge br-wan into QEMU VM 100 (edge-01, 10.0.0.3 / VIP 10.0.0.1), exits tap-edge-lan onto br-lan with L2 nftables accept ahead of scoped flowtable, and serves host host-01 (10.0.0.2) plus physical LAN clients on enp3s0.
           </desc>
 
           <defs>
@@ -228,7 +228,7 @@ export function HomelabPacketFlowSvg() {
           {/* Outer Chassis Frame */}
           <rect x="200" y="16" width="510" height="308" rx="14" fill="#0b1220" stroke="#334155" strokeWidth="1.5" strokeDasharray="6 4" />
           <text x="216" y="38" fill="#94a3b8" fontSize="11" fontFamily="monospace" fontWeight="bold">
-            SINGLE PHYSICAL SERVER: ichabod (KVM + ZFS + K3s + NGFW Controller)
+            SINGLE PHYSICAL SERVER: host-01 (KVM + ZFS + K3s + NGFW Controller)
           </text>
 
           {/* ISP */}
@@ -247,9 +247,9 @@ export function HomelabPacketFlowSvg() {
           <text x="287" y="154" textAnchor="middle" fill="#bae6fd" fontSize="9" fontFamily="monospace">Host L3 Disabled</text>
           <text x="287" y="168" textAnchor="middle" fill="#bae6fd" fontSize="9" fontFamily="monospace">0 Host Exposure</text>
 
-          {/* zeus VM */}
+          {/* edge-01 VM */}
           <rect x="385" y="54" width="160" height="140" rx="10" fill="#082f49" stroke="#38bdf8" strokeWidth="2" />
-          <text x="465" y="76" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="bold" fontFamily="sans-serif">zeus (VM 100 UKI)</text>
+          <text x="465" y="76" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="bold" fontFamily="sans-serif">edge-01 (VM 100 UKI)</text>
           <text x="465" y="93" textAnchor="middle" fill="#38bdf8" fontSize="9.5" fontFamily="monospace">PID 1: axonwall-satellite</text>
           <text x="465" y="112" textAnchor="middle" fill="#e2e8f0" fontSize="9.5" fontFamily="monospace">eth0: WAN IP (DHCP)</text>
           <text x="465" y="128" textAnchor="middle" fill="#e2e8f0" fontSize="9.5" fontFamily="monospace">eth1: 10.0.0.3/24 (Mgmt)</text>
@@ -267,10 +267,10 @@ export function HomelabPacketFlowSvg() {
           <text x="634" y="153" textAnchor="middle" fill="#d1fae5" fontSize="8.5" fontFamily="monospace">Before ft_fastpath</text>
           <text x="634" y="167" textAnchor="middle" fill="#d1fae5" fontSize="8.5" fontFamily="monospace">Zero K3s drop</text>
 
-          {/* Host Control Stack (ichabod) */}
+          {/* Host Control Stack (host-01) */}
           <rect x="220" y="216" width="473" height="92" rx="10" fill="#064e3b" fillOpacity="0.45" stroke="#10b981" strokeWidth="1.5" />
           <text x="236" y="238" fill="#34d399" fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
-            Host Services &amp; Control Plane: ichabod (10.0.0.2/24 on br-lan, GW 10.0.0.1)
+            Host Services &amp; Control Plane: host-01 (10.0.0.2/24 on br-lan, GW 10.0.0.1)
           </text>
           <text x="236" y="257" fill="#e2e8f0" fontSize="10" fontFamily="monospace">
             • mTLS Hub (:2966/ws/satellite) + Web Console (:3000/:443) + Unbound DNS + Kea DHCPv4
@@ -279,7 +279,7 @@ export function HomelabPacketFlowSvg() {
             • OpenZFS NAS + Single-Node K3s + Vigilante SOC + WireGuard / OpenVPN Servers
           </text>
           <text x="236" y="292" fill="#fbbf24" fontSize="10" fontFamily="monospace">
-            • Keepalived VI_LAN_EDGE_FAILOVER: tracks zeus (10.0.0.3); claims 10.0.0.1 only if down
+            • Keepalived VI_LAN_EDGE_FAILOVER: tracks edge-01 (10.0.0.3); claims 10.0.0.1 only if down
           </text>
 
           {/* LAN Switch */}
@@ -318,11 +318,11 @@ export function MidrangeArchitectureSvg() {
           viewBox="0 0 920 380"
           className="w-full min-w-[700px] h-auto"
           role="img"
-          aria-label="Midrange Axonwall architecture showing primary config host with virtual UKI zeus, vault backup server, and multiple K3s storage hosts"
+          aria-label="Midrange Axonwall architecture showing primary config host with virtual UKI edge-01, vault backup server, and multiple K3s storage hosts"
         >
           <title>Midrange Cluster Architecture</title>
           <desc>
-            Host 1 (ichabod, 10.0.0.2) hosts virtual UKI zeus (10.0.0.3 / 10.0.0.1 VIP) and acts as config, DNS/DHCP, OpenLDAP, VPN, and tainted K3s server. The core switch connects to Host 2 (vault-01, 10.0.0.20:8333 with 30-day S3 Object Lock Compliance WORM) and Hosts 3..N (k3s-store-01..03+, 10.0.0.31..3N with ZFS-LocalPV and Mayastor).
+            Host 1 (host-01, 10.0.0.2) hosts virtual UKI edge-01 (10.0.0.3 / 10.0.0.1 VIP) and acts as config, DNS/DHCP, OpenLDAP, VPN, and tainted K3s server. The core switch connects to Host 2 (vault-01, 10.0.0.20:8333 with 30-day S3 Object Lock Compliance WORM) and Hosts 3..N (k3s-store-01..03+, 10.0.0.31..3N with ZFS-LocalPV and Mayastor).
           </desc>
 
           {/* ISP */}
@@ -330,13 +330,13 @@ export function MidrangeArchitectureSvg() {
           <text x="80" y="62" textAnchor="middle" fill="#38bdf8" fontSize="12" fontWeight="bold" fontFamily="sans-serif">ISP WAN</text>
           <text x="80" y="80" textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">Fiber / Dual-Stack</text>
 
-          {/* Host 1: ichabod + zeus */}
+          {/* Host 1: host-01 + edge-01 */}
           <rect x="175" y="18" width="320" height="170" rx="12" fill="#0b1220" stroke="#10b981" strokeWidth="1.5" />
           <text x="190" y="39" fill="#34d399" fontSize="11.5" fontWeight="bold" fontFamily="monospace">
-            Host 1: ichabod (10.0.0.2) — Control + vUKI
+            Host 1: host-01 (10.0.0.2) — Control + vUKI
           </text>
           <rect x="190" y="48" width="290" height="58" rx="8" fill="#082f49" stroke="#38bdf8" strokeWidth="1.5" />
-          <text x="202" y="67" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="sans-serif">zeus (Hosted Edge UKI VM 100)</text>
+          <text x="202" y="67" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="sans-serif">edge-01 (Hosted Edge UKI VM 100)</text>
           <text x="202" y="83" fill="#bae6fd" fontSize="9.5" fontFamily="monospace">eth0 WAN (DHCP) | eth1 10.0.0.3 + VIP 10.0.0.1</text>
           <text x="202" y="97" fill="#7dd3fc" fontSize="9" fontFamily="monospace">All external NAT / WAN filtering terminated in RAM</text>
 
@@ -348,7 +348,7 @@ export function MidrangeArchitectureSvg() {
             Taint: CriticalAddonsOnly=true:NoSchedule (zero app pods)
           </text>
           <text x="202" y="164" fill="#a7f3d0" fontSize="9" fontFamily="monospace">
-            Pushes config to zeus over wss://10.0.0.2:2966 (mTLS)
+            Pushes config to edge-01 over wss://10.0.0.2:2966 (mTLS)
           </text>
 
           {/* Core Switch */}
@@ -419,7 +419,7 @@ export function DatacenterHaArchitectureSvg() {
         >
           <title>Production Data Center 4-Zone HA Architecture</title>
           <desc>
-            Zone 1 perimeter has dual bare-metal UKIs zeus-01 (10.0.0.3 Active) and zeus-02 (10.0.0.4 Standby) sharing WAN MAC on VLAN 4000 and LAN Gateway VIP 10.0.0.1/24. Zone 2 behind the firewalls has two Axonwall Configuration Masters (10.0.0.11 and 10.0.0.12) sharing Hub VIP 10.0.0.2/24 and synced over 10.0.99.1/30 to 10.0.99.2/30. Zone 3 hosts VLAN-isolated Vault (10.11.30.20:8333). Zone 4 hosts multi-node K3s control/worker and NVMe-oF Mayastor/ZFS storage cluster (10.11.20.31..3M).
+            Zone 1 perimeter has dual bare-metal UKIs edge-01 (10.0.0.3 Active) and edge-02 (10.0.0.4 Standby) sharing WAN MAC on VLAN 4000 and LAN Gateway VIP 10.0.0.1/24. Zone 2 behind the firewalls has two Axonwall Configuration Masters (10.0.0.11 and 10.0.0.12) sharing Hub VIP 10.0.0.2/24 and synced over 10.0.99.1/30 to 10.0.99.2/30. Zone 3 hosts VLAN-isolated Vault (10.11.30.20:8333). Zone 4 hosts multi-node K3s control/worker and NVMe-oF Mayastor/ZFS storage cluster (10.11.20.31..3M).
           </desc>
 
           {/* ZONE 1: Perimeter Bare-Metal UKIs */}
@@ -429,12 +429,12 @@ export function DatacenterHaArchitectureSvg() {
           </text>
 
           <rect x="44" y="44" width="375" height="64" rx="8" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
-          <text x="58" y="63" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="monospace">zeus-01 (Bare-Metal 1U — ACTIVE)</text>
+          <text x="58" y="63" fill="#f8fafc" fontSize="11" fontWeight="bold" fontFamily="monospace">edge-01 (Bare-Metal 1U — ACTIVE)</text>
           <text x="58" y="79" fill="#bae6fd" fontSize="9.5" fontFamily="monospace">10G/25G SFP+ (ixgbe/i40e) | Mgmt: 10.0.0.3 | VIP: 10.0.0.1</text>
           <text x="58" y="95" fill="#7dd3fc" fontSize="9" fontFamily="monospace">Zero shells, CONFIG_MODULES=n, KEXEC_SIG_FORCE=y</text>
 
           <rect x="520" y="44" width="375" height="64" rx="8" fill="#0f172a" stroke="#0284c7" strokeWidth="1.5" strokeDasharray="5 3" />
-          <text x="534" y="63" fill="#e2e8f0" fontSize="11" fontWeight="bold" fontFamily="monospace">zeus-02 (Bare-Metal 1U — STANDBY)</text>
+          <text x="534" y="63" fill="#e2e8f0" fontSize="11" fontWeight="bold" fontFamily="monospace">edge-02 (Bare-Metal 1U — STANDBY)</text>
           <text x="534" y="79" fill="#94a3b8" fontSize="9.5" fontFamily="monospace">Identical UKI | Mgmt: 10.0.0.4 | WAN Fenced until Active</text>
           <text x="534" y="95" fill="#7dd3fc" fontSize="9" fontFamily="monospace">Adopts Shared WAN MAC + 10.0.0.1 VIP in &lt; 1s on failover</text>
 
@@ -445,7 +445,7 @@ export function DatacenterHaArchitectureSvg() {
           {/* ZONE 2: Dual HA Configuration Masters Behind Firewall */}
           <rect x="20" y="142" width="900" height="122" rx="12" fill="#064e3b" fillOpacity="0.32" stroke="#10b981" strokeWidth="1.5" />
           <text x="36" y="162" fill="#34d399" fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
-            ZONE 2: INTERNAL CONTROL PLANE — Dual Full Axonwall Configuration Masters in HA (Behind zeus, No WAN Exposure | Hub VIP 10.0.0.2/24)
+            ZONE 2: INTERNAL CONTROL PLANE — Dual Full Axonwall Configuration Masters in HA (Behind edge-01, No WAN Exposure | Hub VIP 10.0.0.2/24)
           </text>
 
           <rect x="44" y="174" width="350" height="78" rx="8" fill="#0f172a" stroke="#10b981" strokeWidth="1.5" />

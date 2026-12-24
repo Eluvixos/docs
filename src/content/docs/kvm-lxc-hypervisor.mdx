@@ -263,7 +263,7 @@ Enabling `core-virt` on a **Full Axon** host turns the bare-metal OS into a turn
 | Live Migration & Clones | `qm migrate` / `qm clone` | QMP + incremental ZFS send/recv live migration & instant ZFS linked clones |
 | Hardware Acceleration & SDN | IOMMU VFIO, SR-IOV, SDN VXLAN | `engine/vfio.go` IOMMU checks, sysfs `sriov_numvfs`, and UDP `4789` VXLAN zones |
 | Console & Guest Agent | noVNC / QGA | Same-origin WebSocket UNIX-socket `noVNC` + `QGA` fsfreeze/IP discovery |
-| Perimeter Security Isolation | Manual third-party VM setup | Built-in `hostedEdge` UKI micro-VM (`zeus`) + per-VNIC stateful `nftables` microsegmentation |
+| Perimeter Security Isolation | Manual third-party VM setup | Built-in `hostedEdge` UKI micro-VM (`edge-01`) + per-VNIC stateful `nftables` microsegmentation |
 
 ### Migrating Existing Proxmox VMs (`qm.conf` + Disk Import)
 

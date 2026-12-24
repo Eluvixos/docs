@@ -588,7 +588,7 @@ itself is handled separately and is not part of the identity/DNS/mail
 capability program.
 
 <Callout type="tip" title="Sysctl Performance Tuning">
-Axonwall automatically tunes `net.netfilter.nf_conntrack_tcp_timeout_established = 86400` and expands `nf_conntrack_max = 2097152` to handle enterprise connection tables up to 2 million concurrent flows without memory thrashing. For full topology blueprints pairing dual HA masters with bare-metal Edge UKIs (`zeus-01/02`), a dedicated Vault, and multi-rack K3s storage, see [Production Data Center HA Architecture](https://axonwall.com/docs/deployment-guides/production-datacenter).
+Axonwall automatically tunes `net.netfilter.nf_conntrack_tcp_timeout_established = 86400` and expands `nf_conntrack_max = 2097152` to handle enterprise connection tables up to 2 million concurrent flows without memory thrashing. For full topology blueprints pairing dual HA masters with bare-metal Edge UKIs (`edge-01/02`), a dedicated Vault, and multi-rack K3s storage, see [Production Data Center HA Architecture](https://axonwall.com/docs/deployment-guides/production-datacenter).
 </Callout>
 
 ## Operational Note (v0.16.2+): Mesh WAN Invites & Central Analytics Offload

@@ -71,7 +71,7 @@ sections:
         status: live
       - title: "1. Home-Lab All-in-One (vUKI)"
         slug: "deployment-guides/homelab-all-in-one"
-        badge: "zeus"
+        badge: "UKI"
         status: live
       - title: "2. Midrange + Vault + K3s Fleet"
         slug: "deployment-guides/midrange-cluster"

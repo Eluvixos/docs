@@ -1,20 +1,20 @@
 # Axonwall Deployment Topologies & Step-by-Step Guides
 
-Every Axonwall architecture separates the **untrusted WAN edge** from your **control plane, identity directory, immutable backups, and storage/Kubernetes workloads**. A stateless, memory-only UEFI Unified Kernel Image (`zeus`, `CONFIG_MODULES=n`, pure-Go PID 1) terminates ISP traffic, while one or two full Axonwall hosts behind the firewall manage configuration, DNS/DHCP, OpenLDAP, VPN, Vault backups, and K3s/OpenZFS infrastructure.
+Every Axonwall architecture separates the **untrusted WAN edge** from your **control plane, identity directory, immutable backups, and storage/Kubernetes workloads**. A stateless, memory-only UEFI Unified Kernel Image (`edge-01`, `CONFIG_MODULES=n`, pure-Go PID 1) terminates ISP traffic, while one or two full Axonwall hosts behind the firewall manage configuration, DNS/DHCP, OpenLDAP, VPN, Vault backups, and K3s/OpenZFS infrastructure.
 
-## Why Put the UKI Perimeter (`zeus`) in Front of Axonwall?
+## Why Put the UKI Perimeter (`edge-01`) in Front of Axonwall?
 
 **Zero LotL Surface on WAN**
 
-`zeus` runs exclusively in RAM with no `/bin/sh`, no package manager, no SSH daemon, and no loadable kernel modules. Even if you run all services on one physical machine, untrusted ISP packets never hit the host kernel L3 stack.
+`edge-01` runs exclusively in RAM with no `/bin/sh`, no package manager, no SSH daemon, and no loadable kernel modules. Even if you run all services on one physical machine, untrusted ISP packets never hit the host kernel L3 stack.
 
 **Mutual-TLS Orchestration**
 
-The internal Axonwall host pushes signed `nftables` rulesets, static return routes, interface syncs, and signed `kexec` upgrades to `zeus` over an mTLS WebSocket on `:2966/ws/satellite`.
+The internal Axonwall host pushes signed `nftables` rulesets, static return routes, interface syncs, and signed `kexec` upgrades to `edge-01` over an mTLS WebSocket on `:2966/ws/satellite`.
 
 **Seamless Scale-Out Path**
 
-You keep the same `10.0.0.1` gateway VIP, `10.0.0.3` Edge ID (`zeus`), and YAML schemas as you grow from 1 home-lab box to a Midrange Vault+K3s cluster or a dual-master Data Center.
+You keep the same `10.0.0.1` gateway VIP, `10.0.0.3` Edge ID (`edge-01`), and YAML schemas as you grow from 1 home-lab box to a Midrange Vault+K3s cluster or a dual-master Data Center.
 
 ## Tier Comparison & Sizing Matrix
 
@@ -26,9 +26,9 @@ When deploying across multiple hosts, **boot order matters** because downstream 
 
 | Topology Guide | Start First (Machine #1) | Bring Up Second | Bring Up Third / Scale-Out |
 | --- | --- | --- | --- |
-| **[1. Home-Lab All-in-One](/docs/deployment-guides/homelab-all-in-one)** | Single Axonwall Full Host (boots virtualized UKI `zeus` VM 100 locally) | — | Optional additional VMs/LXCs via `core-virt` / `libvirt` |
-| **[2. Midrange Cluster](/docs/deployment-guides/midrange-cluster)** | **Host 1 (`control-01`)** + vUKI `zeus` (WAN, DNS/DHCP, NTP, LDAP, K3s Server) | **Host 2 (`vault-01`)** Immutable S3 WORM Vault | **Hosts 3..N (`k3s-store-01..0N`)** Barebones K3s + Storage nodes joining `control-01` |
-| **[3. Production Data Center HA](/docs/deployment-guides/production-datacenter)** | **Master 1 (`master-01`)** → then **Master 2 (`master-02`)** (6-plane HA + Hub VIP `10.0.0.2`) | **Bare-Metal UKI `zeus-01`** (Active) → then **`zeus-02`** (Standby) | **Vault (`vault-01`, VLAN 30)** → then **K3s CP (`k3s-cp-01..03`)** & **Storage Fleet (`k3s-store-01..0M`)** |
+| **[1. Home-Lab All-in-One](/docs/deployment-guides/homelab-all-in-one)** | Single Axonwall Full Host (boots virtualized UKI `edge-01` VM 100 locally) | — | Optional additional VMs/LXCs via `core-virt` / `libvirt` |
+| **[2. Midrange Cluster](/docs/deployment-guides/midrange-cluster)** | **Host 1 (`control-01`)** + vUKI `edge-01` (WAN, DNS/DHCP, NTP, LDAP, K3s Server) | **Host 2 (`vault-01`)** Immutable S3 WORM Vault | **Hosts 3..N (`k3s-store-01..0N`)** Barebones K3s + Storage nodes joining `control-01` |
+| **[3. Production Data Center HA](/docs/deployment-guides/production-datacenter)** | **Master 1 (`master-01`)** → then **Master 2 (`master-02`)** (6-plane HA + Hub VIP `10.0.0.2`) | **Bare-Metal UKI `edge-01`** (Active) → then **`edge-02`** (Standby) | **Vault (`vault-01`, VLAN 30)** → then **K3s CP (`k3s-cp-01..03`)** & **Storage Fleet (`k3s-store-01..0M`)** |
 
 ## Choose Your Step-by-Step Deployment Guide
 
@@ -36,7 +36,7 @@ When deploying across multiple hosts, **boot order matters** because downstream 
 
 ![Home-Lab All-in-One Axonwall isometric diagram showing virtualized Edge UKI and host services in one chassis](/docs/deployment-guides/homelab-all-in-one.png)
 
-**Tier 1 • 1 Physical Host** — Ideal for homelabs and compact edge boxes. Runs the virtualized Edge UKI (`zeus` at `10.0.0.3` / VIP `10.0.0.1`) on QEMU/KVM or `libvirt` alongside ZFS NAS, single-node K3s, OpenVPN/WireGuard, Unbound, Kea, HAProxy, and Keepalived failover protection — all on one machine.
+**Tier 1 • 1 Physical Host** — Ideal for homelabs and compact edge boxes. Runs the virtualized Edge UKI (`edge-01` at `10.0.0.3` / VIP `10.0.0.1`) on QEMU/KVM or `libvirt` alongside ZFS NAS, single-node K3s, OpenVPN/WireGuard, Unbound, Kea, HAProxy, and Keepalived failover protection — all on one machine.
 
 → **[Read the Home-Lab All-in-One Step-by-Step Guide](/docs/deployment-guides/homelab-all-in-one)**
 
@@ -46,7 +46,7 @@ When deploying across multiple hosts, **boot order matters** because downstream 
 
 ![Midrange Axonwall Cluster isometric diagram with control host, amber padlocked Vault, and three K3s storage nodes](/docs/deployment-guides/midrange-cluster.png)
 
-**Tier 2 • 5+ Physical Hosts** — Separates control from heavy workloads and ransomware-proof backups: start with 1 host for configuration + virtual UKI (`control-01` + `zeus`), bring up 1 dedicated **Vault Edition** host (`vault-01` at `10.0.0.20:8333`) enforcing 30-day S3 Compliance Object Lock, and then join N **Barebones K3s + Storage** nodes for compute and distributed storage.
+**Tier 2 • 5+ Physical Hosts** — Separates control from heavy workloads and ransomware-proof backups: start with 1 host for configuration + virtual UKI (`control-01` + `edge-01`), bring up 1 dedicated **Vault Edition** host (`vault-01` at `10.0.0.20:8333`) enforcing 30-day S3 Compliance Object Lock, and then join N **Barebones K3s + Storage** nodes for compute and distributed storage.
 
 → **[Read the Midrange Multi-Host Bring-Up & Join Guide](/docs/deployment-guides/midrange-cluster)**
 
@@ -56,7 +56,7 @@ When deploying across multiple hosts, **boot order matters** because downstream 
 
 ![Production Data Center HA Axonwall isometric diagram with dual bare-metal UKIs, dual HA masters, isolated Vault, and compute storage fleet](/docs/deployment-guides/production-datacenter.png)
 
-**Tier 3 • Production Data Center HA** — Zero-single-point-of-failure enterprise architecture: bring up dual HA configuration masters (`master-01/02`) behind the perimeter, prepare and enroll 2 **bare-metal Edge UKI hosts** (`zeus-01` & `zeus-02` on 10G/25G SFP+) in Active/Standby HA, isolate a WORM Vault (`10.30.0.20`), and join a multi-rack K3s + NVMe-oF OpenEBS Mayastor & ZFS storage cluster.
+**Tier 3 • Production Data Center HA** — Zero-single-point-of-failure enterprise architecture: bring up dual HA configuration masters (`master-01/02`) behind the perimeter, prepare and enroll 2 **bare-metal Edge UKI hosts** (`edge-01` & `edge-02` on 10G/25G SFP+) in Active/Standby HA, isolate a WORM Vault (`10.30.0.20`), and join a multi-rack K3s + NVMe-oF OpenEBS Mayastor & ZFS storage cluster.
 
 → **[Read the Production Data Center HA & Bare-Metal UKI Guide](/docs/deployment-guides/production-datacenter)**
 
@@ -69,5 +69,5 @@ Once each site is online, follow the [Multi-DC Headscale Mesh VPN & HA Coordinat
 </Callout>
 
 <Callout type="tip" title="Safety Guardrails Built Into Every Topology">
-Every Hosted Edge deployment uses `Commit-Confirm` gated by an automated synthetic LAN-client `ip netns` forwarding probe (`/v1/diagnostics/forwarding-probe`), scoped `nftables` flowtables that never break `br-lan`/`br-wan` L2 frames under K3s `br_netfilter`, and automatic Keepalived VIP protection checking `zeus` before ever claiming `10.0.0.1`.
+Every Hosted Edge deployment uses `Commit-Confirm` gated by an automated synthetic LAN-client `ip netns` forwarding probe (`/v1/diagnostics/forwarding-probe`), scoped `nftables` flowtables that never break `br-lan`/`br-wan` L2 frames under K3s `br_netfilter`, and automatic Keepalived VIP protection checking `edge-01` before ever claiming `10.0.0.1`.
 </Callout>

@@ -1,0 +1,143 @@
+# Axonwall UKI API v1 & Custom Binary Bundling
+
+Axonwall is cleanly separated into two layers:
+
+- **Axonwall Proper** — the self-contained pure-Go dataplane binary (`apps/axonwall-satellite`, compiled with `CGO_ENABLED=0`) embedded as PID 1 (`/init`) inside a Zero-Shell UEFI Unified Kernel Image (`.efi`). It needs zero Node.js, Python, shell, or loadable kernel modules.
+- **Ecosystem OS** — the Next.js control plane, Ink TUI, `axonwallctl`, `axonwall-controller`, and full appliance services operating as a compliant configurator over the versioned **Axonwall UKI API v1**, plus **Axonwall Studio** (`/fleet/uki-builder` and `/system/kernel`) for composing custom UKIs.
+
+---
+
+## 1. Dual-Mode API Architecture
+
+The exact same `http.Handler` inside `apps/axonwall-satellite/engine/uki_api.go` serves both modes:
+
+1. **Inbound Standalone HTTPS (TLS 1.3)**: Enabled via `-api-listen <ip>:<port>`, kernel cmdline `axonwall.api=<ip>:<port>`, or trusted (non-IMDS) Cloud-Init `apiListen`. Pair with `-standalone` (or `axonwall.hub=standalone`) to run completely independently without dialing a Hub.
+2. **Outbound Hub WebSocket Tunnel**: When connected to an Axonwall Hub (`axonwall-controller`), requests arrive as `UKI_API_REQUEST` envelopes over the existing mTLS WebSocket and dispatch in-memory via `DispatchTunnelRequest`.
+
+<Callout type="warning" title="Fail-Closed Binding &amp; Authentication">
+Wildcard bindings (`0.0.0.0`, `::`, `:8443`) are rejected unless `-api-allow-any` is explicitly passed. Every `/api/v1/*` request requires either a verified mTLS client certificate or a constant-time Bearer token match; missing credentials return HTTP `401`. Unauthenticated Cloud-Init IMDS payloads can never set `apiListen`, `standalone`, or credentials.
+</Callout>
+
+---
+
+## 2. Standalone Boot & Quick Start
+
+Boot an Axonwall UKI with no Hub dependency:
+
+<CodeBlock title="Kernel cmdline for standalone Axonwall UKI" language="text" code={`axonwall.hub=standalone axonwall.api=10.0.0.1:8443 axonwall.wan=eth0:dhcp axonwall.lan=eth1:10.0.0.1/24`} />
+
+Provision credentials under `/etc/axonwall/`:
+
+- TLS server cert & key: `/etc/axonwall/certs/api.crt` and `/etc/axonwall/certs/api.key` (falls back to `satellite.crt`/`satellite.key` when present)
+- Client CA for mutual TLS: `/etc/axonwall/certs/ca.crt` (or `-api-ca <path>`)
+- Optional Bearer token file: `/etc/axonwall/api.token` (or `AXONWALL_API_TOKEN` / `-api-token`)
+
+---
+
+## 3. OpenAPI 3.1.0 Endpoint Reference
+
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /openapi.json` | Self-contained OpenAPI 3.1.0 specification |
+| `GET /api/v1/status` | Node identity, HA/VRRP role, `nftables` state, harvester, metrics & companions |
+| `GET /api/v1/manifest` | Embedded `/etc/axonwall/uki-manifest.json` (SKU, binaries, SHA-256, services) |
+| `GET / PUT /api/v1/config` | Read active or apply declarative `UkiDesiredConfig` (optional `confirmTimeoutSec` deadman rollback) |
+| `POST /api/v1/config/compile` | Dry-run validate & compile `UkiDesiredConfig` natively in Go to `nftables` |
+| `POST /api/v1/config/confirm` | Confirm pending configuration and disarm rollback timer |
+| `POST /api/v1/config/rollback` | Immediately roll back `nftables` to last-known-good |
+| `GET / PUT /api/v1/nftables` | Inspect or load a raw `nftables` ruleset via pure-Go netlink |
+| `POST /api/v1/firewall/block` & `unblock` | Insert or remove TTL-bounded IP/CIDR/MAC blocks |
+| `PUT /api/v1/interfaces` & `/routes` | Reconcile kernel interfaces and static routes via netlink |
+| `PUT /api/v1/wireguard` & `/vrrp` | Configure WireGuard Generic Netlink tunnels and VRRP VIPs |
+| `POST /api/v1/ha/promote` & `demote` | Trigger Edge HA role transitions |
+| `GET / POST /api/v1/companions` | List live custom companion status or enable/disable embedded daemons |
+| `GET / PUT /api/v1/harvester` & `POST /drain` | Control the opt-in eBPF threat harvester sensor and drain batches |
+| `GET /api/v1/diagnostics` & `POST /repair` | Collect kernel diagnostics and run deterministic self-repair |
+| `POST /api/v1/kexec` & `/slot/commit` | Stage (`dryRun: true`) or execute signed `kexec_file_load` swap and commit ESP slot |
+| `GET /api/v1/flows` | Drain active conntrack flows and firewall log ring buffer |
+
+<CodeBlock title="Dry-run compile and apply declarative config via curl" language="bash" code={`# 1. Dry-run compile (never mutates kernel state)
+curl -sk -X POST -H "Authorization: Bearer $AXONWALL_API_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"wanInterface":"eth0","lanInterface":"eth1","portForwards":[{"proto":"tcp","wanPort":443,"targetIp":"10.0.0.10","targetPort":443,"comment":"web"}],"confirmTimeoutSec":60}' \\
+  https://10.0.0.1:8443/api/v1/config/compile
+
+# 2. Apply with 60-second deadman rollback timer
+curl -sk -X PUT -H "Authorization: Bearer $AXONWALL_API_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"wanInterface":"eth0","lanInterface":"eth1","portForwards":[{"proto":"tcp","wanPort":443,"targetIp":"10.0.0.10","targetPort":443,"comment":"web"}],"confirmTimeoutSec":60}' \\
+  https://10.0.0.1:8443/api/v1/config
+
+# 3. Confirm once connectivity is verified
+curl -sk -X POST -H "Authorization: Bearer $AXONWALL_API_TOKEN" \\
+  https://10.0.0.1:8443/api/v1/config/confirm`} />
+
+---
+
+## 4. Bundling Custom Static Binaries, Config Files & Companion Services
+
+Any custom Go, Rust, or static C binary can be shipped inside a Zero-Shell Axonwall UKI alongside `/init` and supervised directly by PID 1 (`CompanionSupervisor`) without `/bin/sh`:
+
+- Binaries must be statically linked (`PT_INTERP` is rejected unless `--allow-dynamic-libs` is passed) and placed under `/usr/bin/` or `/usr/libexec/axonwall/`.
+- Config files must reside under `/etc/` or `/usr/share/`.
+- Shells (`sh`, `bash`, `ash`, `dash`, `zsh`, `busybox`) are forbidden everywhere in the initramfs.
+
+<CodeBlock title="Compile a static Go companion binary and embed it into a custom UKI" language="bash" code={`# Compile statically (zero glibc dependency)
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ./my-metrics ./cmd/my-metrics
+readelf -l ./my-metrics | grep INTERP || echo "OK: fully static ELF"
+
+# Bundle binary + config file via CLI
+./packaging/edge-uki/build-edge-uki.sh \\
+  --sku sku-vm-virtio \\
+  --mode full-uki \\
+  --include-bin ./my-metrics:/usr/bin/my-metrics \\
+  --include-file ./my-metrics.json:/etc/my-metrics/config.json:0644`} />
+
+For reproducible builds including supervised `autoStart` daemons, use `--recipe-json`:
+
+<CodeBlock title="custom-recipe.json" language="json" code={`{
+  "name": "axonwall-edge-custom",
+  "skuProfile": "sku-vm-virtio",
+  "features": ["watchdog-hw", "nic-intel-all"],
+  "pluginIds": ["ebpf-threat-harvester"],
+  "binaries": [
+    {
+      "name": "my-metrics",
+      "hostPath": "/var/lib/axonwall/edge-uki/uploads/my-metrics",
+      "destPath": "/usr/bin/my-metrics"
+    }
+  ],
+  "files": [
+    {
+      "destPath": "/etc/my-metrics/config.json",
+      "content": "{\\"listen\\":\\"127.0.0.1:9100\\"}\\n",
+      "mode": "0644"
+    }
+  ],
+  "services": [
+    {
+      "id": "my-metrics",
+      "binary": "/usr/bin/my-metrics",
+      "args": ["--config", "/etc/my-metrics/config.json"],
+      "restart": "on-failure",
+      "autoStart": true
+    }
+  ]
+}`} />
+
+---
+
+## 5. Axonwall Studio & CLI Configurator
+
+In the Ecosystem OS, **Axonwall Studio** unifies custom UKI image building (`/fleet/uki-builder`), live dual-mode UKI API configuration (`Live UKI API Configurator` tab), and host kernel hardening (`/system/kernel`).
+
+From the terminal, `axonwallctl uki` speaks to both standalone and Hub-tunneled UKIs:
+
+<CodeBlock title="Configure Axonwall UKIs from axonwallctl" language="bash" code={`# Direct standalone HTTPS mode
+axonwallctl uki status --url https://10.0.0.1:8443 --token "$AXONWALL_API_TOKEN"
+axonwallctl uki manifest --url https://10.0.0.1:8443 --token "$AXONWALL_API_TOKEN"
+
+# Hub-tunneled mode (uses existing mTLS WebSocket)
+axonwallctl uki companions --satellite zeus
+axonwallctl uki apply --satellite zeus --file ./uki-config.json
+axonwallctl uki confirm --satellite zeus`} />

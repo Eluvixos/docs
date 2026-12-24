@@ -6,7 +6,7 @@ Tier 2 Guide • Control + vUKI + Vault + K3s Fleet • {RELEASE_TAG}
 
 # Midrange Multi-Host Setup Guide
 
-Designed for labs, studios, and growing teams that want fault isolation and ransomware-proof backups without dual-hardware HA pairs yet: **1 control host + virtualized UKI (`zeus`)**, **1 dedicated Axonwall Vault Edition host** enforcing Compliance Object Lock WORM, and **many Barebones K3s + Storage hosts**.
+Designed for labs, studios, and growing teams that want fault isolation and ransomware-proof backups without dual-hardware HA pairs yet: **1 control host + virtualized UKI (`edge-01`)**, **1 dedicated Axonwall Vault Edition host** enforcing Compliance Object Lock WORM, and **many Barebones K3s + Storage hosts**.
 
 ![Midrange Axonwall architecture showing primary config and virtual UKI server, orange-padlocked Vault host, and 3-node K3s storage fleet](/docs/deployment-guides/midrange-cluster.png)
 
@@ -18,15 +18,15 @@ When provisioning multiple physical servers, **strictly follow this bring-up ord
 
 | Order | Hostname | Edition / Image | IP Address | Why This Host Starts Here |
 | --- | --- | --- | --- | --- |
-| **1 (First)** | `control-01` + `zeus` (VM 100) | Axonwall Full Edition + Hosted Edge vUKI | `10.0.0.2` (Hub) / `10.0.0.3` + VIP `10.0.0.1` | Must come online first to bring up WAN NAT, Unbound DNS, Kea DHCP, Chrony NTP, OpenLDAP, mTLS CA, and the K3s control plane (`node-token`). |
+| **1 (First)** | `control-01` + `edge-01` (VM 100) | Axonwall Full Edition + Hosted Edge vUKI | `10.0.0.2` (Hub) / `10.0.0.3` + VIP `10.0.0.1` | Must come online first to bring up WAN NAT, Unbound DNS, Kea DHCP, Chrony NTP, OpenLDAP, mTLS CA, and the K3s control plane (`node-token`). |
 | **2 (Second)** | `vault-01` | Axonwall Vault Edition ISO | `10.0.0.20/24` (`:8333`) | Connects to `control-01` for NTP clock lock, initializes its WORM S3 pool, and issues write-only `backup-writer` keys before any workloads run. |
 | **3..N (Third+)** | `k3s-store-01..0N` | Barebones K3s + Storage Edition ISO | `10.0.0.31..3N` | Joins the `control-01` K3s control plane over `https://10.0.0.2:6443`, exposes ZFS/Mayastor storage pools, and registers backup jobs with `vault-01`. |
 
-## Step 1 (Start First): Bring Up Host 1 (`control-01` + Virtual UKI `zeus`)
+## Step 1 (Start First): Bring Up Host 1 (`control-01` + Virtual UKI `edge-01`)
 
 Bring up **`control-01`** first before powering on or configuring `vault-01` or any K3s storage node:
 
-1. Complete Steps 1–6 of the [Home-Lab All-in-One Guide](/docs/deployment-guides/homelab-all-in-one) so `zeus` (`10.0.0.3` / VIP `10.0.0.1`) is forwarding WAN/LAN traffic and `control-01` holds `10.0.0.2/24`.
+1. Complete Steps 1–6 of the [Home-Lab All-in-One Guide](/docs/deployment-guides/homelab-all-in-one) so `edge-01` (`10.0.0.3` / VIP `10.0.0.1`) is forwarding WAN/LAN traffic and `control-01` holds `10.0.0.2/24`.
 2. Enable `directory-ldap` and `core-k3s`, reserve static DHCP leases and DNS host overrides for `vault-01` and `k3s-store-01..0N`, and enable Chrony NTP serving on `10.0.0.2`.
 3. **Taint `control-01`'s K3s server** so application pods schedule onto `k3s-store-01..0N` rather than competing with your control plane, then capture the cluster join token:
 
@@ -34,7 +34,7 @@ Bring up **`control-01`** first before powering on or configuring `vault-01` or 
 sudo axonwallctl plugin enable core-virt high-availability directory-ldap core-k3s etckeeper-audit
 
 # 2. Add static DHCP reservations & DNS overrides in /etc/axonwall/services.yaml for:
-#    - zeus.axonwall.local          -> 10.0.0.3
+#    - edge-01.axonwall.local          -> 10.0.0.3
 #    - control-01.axonwall.local    -> 10.0.0.2
 #    - vault-01.axonwall.local      -> 10.0.0.20
 #    - k3s-store-01..03.axonwall.local -> 10.0.0.31..33

@@ -4,7 +4,7 @@ import Guide from '@/content/docs/deployment-guides.mdx';
 
 export const metadata: Metadata = {
   title: 'Deployment Topologies: Home-Lab, Midrange & Production Data Center | Axonwall Documentation',
-  description: 'Step-by-step deployment architectures for Axonwall: Single-Host Home-Lab All-in-One with virtualized Edge UKI (zeus), Midrange Cluster with Vault & K3s/Storage nodes, and Production Data Center 4-Zone HA.',
+  description: 'Step-by-step deployment architectures for Axonwall: Single-Host Home-Lab All-in-One with virtualized Edge UKI (edge-01), Midrange Cluster with Vault & K3s/Storage nodes, and Production Data Center 4-Zone HA.',
   alternates: { canonical: canonicalDocsUrl('/deployment-guides') },
 };
 

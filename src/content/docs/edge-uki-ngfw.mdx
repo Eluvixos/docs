@@ -458,3 +458,7 @@ Default slim Edge UKIs pay zero RAM or bytecode overhead when optional plugins a
   --with-plugin ebpf-threat-harvester`} />
 
 Inspect capability status via `GET /api/v1/fleet/subordinate/diagnose?satelliteId=<id>`, which reports `harvesterSupported` and `harvesterActive`. Slim UKIs report `harvesterSupported: false` while leaving `nftActive`, `nftConfirmed`, and `healthy` unaffected. See [Blackbox Threat Harvester](/docs/threat-harvester#edge-uki-sensor) for the full streaming and attribution architecture.
+
+### Standalone UKI API v1, Custom Binaries & Axonwall Studio
+
+To run the Go binary + Zero-Shell UKI standalone (`axonwall.hub=standalone axonwall.api=10.0.0.1:8443`), bundle your own static companion binaries under `/usr/bin/` or `/usr/libexec/axonwall/`, or drive the UKI directly via its OpenAPI 3.1.0 REST API and **Axonwall Studio** (`/fleet/uki-builder`), see [Axonwall UKI API v1 & Custom Binary Bundling](/docs/uki-api-and-custom-binaries).
