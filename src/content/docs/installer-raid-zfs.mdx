@@ -24,7 +24,7 @@ Optional full-disk/pool at-rest encryption formats backing partitions with AES-2
 
 **Unattended YAML & Cloud-Init ISO Export**
 
-Automate mass fleet rollouts via `axonwall-console --install --unattended <config.yaml|https://...>`, or generate a bootable NoCloud seed image with `axonwallctl cloudinit export --iso -o cidata.iso`.
+Automate mass fleet rollouts via `axonwall-console --install --unattended <config.yaml|https://...>`, or generate a bootable NoCloud seed image with `eluvixctl cloudinit export --iso -o cidata.iso`.
 
 <CodeBlock title="Interactive, Unattended & Cloud-Init Provisioning Commands" language="bash" code={`# Launch interactive TUI installer (Express 1-Click or 5-Step Custom Wizard)
 sudo axonwall-console --install
@@ -33,15 +33,15 @@ sudo axonwall-console --install
 sudo axonwall-console --install --unattended https://provision.corp.internal/fw-branch-04.yaml
 
 # Export a NoCloud seed ISO (cidata.iso) from an existing or staged configuration
-axonwallctl cloudinit export --iso -o cidata.iso`} />
+eluvixctl cloudinit export --iso -o cidata.iso`} />
 
 ## System Disk Mirroring vs. Dedicated ZFS Storage
 
-When installing Axonwall on servers with two or more disks, administrators can mirror the core operating system across disks using hardware or kernel RAID-1, while partitioning the remaining disk capacity for OpenZFS:
+When installing EluvixOS on servers with two or more disks, administrators can mirror the core operating system across disks using hardware or kernel RAID-1, while partitioning the remaining disk capacity for OpenZFS:
 
 **Multi-Disk System RAID-1**
 
-Mirrors the entire Axonwall OS layout across 2+ member disks. Each disk contains cloned UEFI ESP partitions, Slot A (`axon_root_a` on `/dev/md0`), Slot B (`axon_root_b` on `/dev/md1`), Swap (`/dev/md2`), and Persistent Data (`/dev/md3`).
+Mirrors the entire EluvixOS OS layout across 2+ member disks. Each disk contains cloned UEFI ESP partitions, Slot A (`axon_root_a` on `/dev/md0`), Slot B (`axon_root_b` on `/dev/md1`), Swap (`/dev/md2`), and Persistent Data (`/dev/md3`).
 
 - GRUB bootloader installed on every mirror member
 - Survives complete drive loss without loss of firmware watchdog
@@ -53,7 +53,7 @@ Instead of consuming the whole disk for the root filesystem, the installer lets 
 
 - Specify fixed gigabytes (e.g. 500 GB) or -1 for all remaining disk space
 - Select ZFS RAID topology: Stripe, Mirror, RAID-Z1, RAID-Z2, RAID-Z3, or dRAID
-- Bootstrap spec saved to `/var/lib/axonwall/install-zfs.json`
+- Bootstrap spec saved to `/var/lib/eluvixos/install-zfs.json`
 
 ## Step-by-Step Installer Walkthrough
 
@@ -66,7 +66,7 @@ The installer scans the SCSI/NVMe bus and displays all discovered physical drive
   [2] /dev/sdb (Samsung SSD 990 PRO 2TB - 2000 GB)
 
 Select system installation target:
-  (1) Single Disk: Install Axonwall on /dev/sda
+  (1) Single Disk: Install EluvixOS on /dev/sda
   (2) Multi-Disk Mirror: Configure mdadm RAID-1 across /dev/sda and /dev/sdb
 
 Enter choice [1-2] (default: 1): 2`} />
@@ -99,7 +99,7 @@ Enter ZFS topology [1-7] (default: 2): 2
 Enter ZFS pool name [default: tank]: tank`} />
 
 <Callout type="tip" title="Automatic First-Boot Provisioning">
-When installation completes, the installer writes `/var/lib/axonwall/install-zfs.json`. On first boot, the privileged Go daemon (`axonwalld`) automatically executes `zpool create` with optimal ashift=12, LZ4 compression, POSIX ACLs, and mounts `/mnt/tank` with zero manual CLI intervention.
+When installation completes, the installer writes `/var/lib/eluvixos/install-zfs.json`. On first boot, the privileged Go daemon (`eluvixd`) automatically executes `zpool create` with optimal ashift=12, LZ4 compression, POSIX ACLs, and mounts `/mnt/tank` with zero manual CLI intervention.
 </Callout>
 
 ## GPT Partition Structure (Single vs. Mirrored A/B)
@@ -112,7 +112,7 @@ When installation completes, the installer writes `/var/lib/axonwall/install-zfs
 | p2   | axon_root_a   | 16 GB   | ext4 (or md0)  | Firmware Slot A (Active)    |
 | p3   | axon_root_b   | 16 GB   | ext4 (or md1)  | Firmware Slot B (Standby)   |
 | p4   | axon_swap     | 4 GB    | swap (or md2)  | Linux Kernel Swap           |
-| p5   | axon_data     | 32 GB   | ext4 (or md3)  | Persistent /var/lib/axonwall|
+| p5   | axon_data     | 32 GB   | ext4 (or md3)  | Persistent /var/lib/eluvixos|
 | p6   | axon_zfs_1    | Rest    | ZFS Member     | OpenZFS Storage Pool (tank) |
 +-------------------------------------------------------------------------------+`} />
 
@@ -120,13 +120,13 @@ When installation completes, the installer writes `/var/lib/axonwall/install-zfs
 
 ## ZFSBootMenu Root-on-ZFS Mode (v3.1.0)
 
-As an alternative to traditional ext4 A/B dual-root slots, Axonwall provides native **ZFSBootMenu v3.1.0 (ZBM)** support (`installMode: "zbm"`). Under ZBM, the entire operating system boots directly from an OpenZFS root pool (`zroot`) with native support for any zpool topology (`stripe`, `mirror`, `raidz1/2/3`, `draid1/2/3`).
+As an alternative to traditional ext4 A/B dual-root slots, EluvixOS provides native **ZFSBootMenu v3.1.0 (ZBM)** support (`installMode: "zbm"`). Under ZBM, the entire operating system boots directly from an OpenZFS root pool (`zroot`) with native support for any zpool topology (`stripe`, `mirror`, `raidz1/2/3`, `draid1/2/3`).
 
 **Native Boot Environments (BEs)**
 
 System root datasets reside in `zroot/ROOT/<be_name>`. OTA firmware updates snapshot the active BE (e.g. `zroot/ROOT/axonwall-0.12.4@pre-update-{RELEASE_TAG}`) and clone it instantaneously with zero wasted disk space into a new target BE (`zroot/ROOT/axonwall-{RELEASE_VERSION}`).
 
-- Instantaneous atomic updates and rollbacks via `axonwallctl zbm`
+- Instantaneous atomic updates and rollbacks via `eluvixctl zbm`
 - Multiple historical Boot Environments retained simultaneously
 - Non-root data isolated in `zroot/data`
 
@@ -154,34 +154,34 @@ zroot
 │   │   └── @pre-update-${RELEASE_TAG}   (Point-in-time snapshot)
 │   └── axonwall-${RELEASE_VERSION}           (mountpoint=/, clone/promoted next-boot BE)
 └── data
-    └── axonwall                  (mountpoint=/var/lib/axonwall, persistent config & logs)`} />
+    └── axonwall                  (mountpoint=/var/lib/eluvixos, persistent config & logs)`} />
 
 <CodeBlock title="ZFSBootMenu & Cryptographically Signed OTA Update CLI Reference" language="bash" code={`# List all ZFSBootMenu Boot Environments, active bootfs, and snapshots
-axonwallctl zbm list
+eluvixctl zbm list
 
 # Create a point-in-time snapshot, clone into a new BE, and activate for next boot
-sudo axonwallctl zbm snapshot axonwall-${RELEASE_VERSION} pre-change
-sudo axonwallctl zbm clone axonwall-${RELEASE_VERSION}@pre-change axonwall-canary
-sudo axonwallctl zbm activate axonwall-canary
+sudo eluvixctl zbm snapshot axonwall-${RELEASE_VERSION} pre-change
+sudo eluvixctl zbm clone axonwall-${RELEASE_VERSION}@pre-change axonwall-canary
+sudo eluvixctl zbm activate axonwall-canary
 
 # Fast signed kexec reboot into the newly activated BE (bypasses BIOS/UEFI POST while bumping org.axonwall:bootcount)
-axonwallctl kexec-status
-sudo axonwallctl reboot --mode kexec
+eluvixctl kexec-status
+sudo eluvixctl reboot --mode kexec
 
 # Prune obsolete Boot Environments or snapshots
-sudo axonwallctl zbm delete axonwall-0.12.2
-sudo axonwallctl zbm delete-snapshot axonwall-${RELEASE_VERSION}@pre-change
+sudo eluvixctl zbm delete axonwall-0.12.2
+sudo eluvixctl zbm delete-snapshot axonwall-${RELEASE_VERSION}@pre-change
 
 # Stage cryptographically verified OTA firmware update (SHA-256 + OpenSSL .sig
-# verified against /etc/axonwall/release-signing.pub before writing standby slot/BE)
-sudo axonwallctl update --version 0.13.0
-sudo axonwallctl update --version 0.13.0 --slot B
-sudo axonwallctl update --btrfs --version 0.13.0  # Btrfs + Snapper pre/post mode
-sudo axonwallctl update --apt   # Rolling single-root APT upgrade mode`} />
+# verified against /etc/eluvixos/release-signing.pub before writing standby slot/BE)
+sudo eluvixctl update --version 0.13.0
+sudo eluvixctl update --version 0.13.0 --slot B
+sudo eluvixctl update --btrfs --version 0.13.0  # Btrfs + Snapper pre/post mode
+sudo eluvixctl update --apt   # Rolling single-root APT upgrade mode`} />
 
 ### ZFSBootMenu Visual Theming & Mirrored ESP Sync
 
-Axonwall provides full visual theming for ZFSBootMenu v3.1.0 across the UEFI GOP graphics splash screen, console typography, and 5 tactical ANSI color palettes—automatically synchronizing the updated UKI across all mirrored EFI System Partitions (`/boot/efi`, `/boot/efi2`, etc.).
+EluvixOS provides full visual theming for ZFSBootMenu v3.1.0 across the UEFI GOP graphics splash screen, console typography, and 5 tactical ANSI color palettes—automatically synchronizing the updated UKI across all mirrored EFI System Partitions (`/boot/efi`, `/boot/efi2`, etc.).
 
 1. Boot Splash Screen
 
@@ -224,13 +224,13 @@ The active OS root resides on subvolume `@`, while snapshots, logs, and persiste
 - `@snapshots` &rarr; `/.snapshots` (Snapper timelines & pre/post pairs; default retention `NUMBER_LIMIT="10"`, `TIMELINE_LIMIT_HOURLY="4"`, `DAILY="5"`, `WEEKLY="2"`, `MONTHLY="1"`)
 - `@var_log` &rarr; `/var/log` (Audit & syslog persistence)
 - `@var_lib_rancher` &rarr; `/var/lib/rancher` (Isolated K3s/containerd layer storage so root snapshots never pin stale container layers)
-- `@var_lib_axonwall` &rarr; `/var/lib/axonwall` (or LUKS2 `axon_data` )
+- `@var_lib_axonwall` &rarr; `/var/lib/eluvixos` (or LUKS2 `axon_data` )
 
 **Pre/Post Updates & GRUB Rollback**
 
 Every firmware update (`axonwall-update --btrfs`) and Kernel Studio installation automatically takes a pre-change Snapper snapshot, applies the change onto `@`, takes a paired post snapshot, and regenerates `/boot/grub/btrfs-snapshots.cfg`.
 
-- Boot any historical read-only snapshot from GRUB submenu **Axonwall Btrfs Snapshots**
+- Boot any historical read-only snapshot from GRUB submenu **EluvixOS Btrfs Snapshots**
 - Atomic subvolume promotion via Web UI, `axonwall-tui` , or `axonwall-btrfs-grub rollback <id>`
 - Optional dedicated extra disks still provision OpenZFS pool `tank`
 
@@ -249,18 +249,18 @@ sudo axonwall-btrfs-grub rollback 1`} />
 
 ## Minimal Reduced-Attack-Surface Edition (`minimal`)
 
-When a zero-role baseline matters most, select the **Minimal Edition** (`minimal`) in the GRUB2/ISOLINUX boot menu, `axonwall-console --install` wizard, Debian d-i preseed (`preseed-minimal.cfg`), Cloud-Init (`edition: minimal` + optional `starter_packs` for standard NGFW deploys), or install `axonwall-minimal_{RELEASE_VERSION}_amd64.deb` directly. All 5 Core Roles (including `core-firewall`) and OpenLDAP/SSSD start disabled so operators compose capabilities strictly on demand. On Standard `axonwall` installs, press `[P]` in `axonwall-console --install` (or pass `INSTALL_STARTER_PACKS` in unattended preseeds) to queue any of the 4 Curated Starter Packs (`enterprise-ngfw`, `remote-access-vpn`, `operator-diagnostics`, `ai-observability`) into `/etc/axonwall/starter-packs.seed` for automatic first-boot provisioning.
+When a zero-role baseline matters most, select the **Minimal Edition** (`minimal`) in the GRUB2/ISOLINUX boot menu, `axonwall-console --install` wizard, Debian d-i preseed (`preseed-minimal.cfg`), Cloud-Init (`edition: minimal` + optional `starter_packs` for standard NGFW deploys), or install `axonwall-minimal_{RELEASE_VERSION}_amd64.deb` directly. All 5 Core Roles (including `core-firewall`) and OpenLDAP/SSSD start disabled so operators compose capabilities strictly on demand. On Standard `axonwall` installs, press `[P]` in `axonwall-console --install` (or pass `INSTALL_STARTER_PACKS` in unattended preseeds) to queue any of the 4 Curated Starter Packs (`enterprise-ngfw`, `remote-access-vpn`, `operator-diagnostics`, `ai-observability`) into `/etc/eluvixos/starter-packs.seed` for automatic first-boot provisioning.
 
 **Stripped Zero-Role Baseline & Hardened Defaults**
 
 - Boots cleanly with zero enabled Core Roles or Extension Plugins; optional packages and workstation extras remain uninstalled
 - OpenLDAP/SSSD, IDS/IPS, FRR, DHCP, DNS, OpenZFS NAS, and KVM/LXC stay stripped until explicitly opted in
 - Safely defaults local RBAC & Cloud-Init users to `/bin/bash` whenever `/usr/bin/zsh` is absent
-- Dedicated updater track via `/etc/axonwall/edition` plus first-boot `/etc/axonwall/starter-packs.seed` support on `axonwall` installs
+- Dedicated updater track via `/etc/eluvixos/edition` plus first-boot `/etc/eluvixos/starter-packs.seed` support on `axonwall` installs
 
 **On-Demand Role & Plugin Provisioning**
 
-Whenever you later need Kubernetes (`core-k3s`), OpenZFS NAS (`core-nas`), workstation shells (`cli-workstation`), or GNU Emacs/Rosenpass, enable or install them on demand from **System &rarr; Plugins** (`/system/plugins`), `/v1/system/plugins/action`, or `axonwallctl plugin install <id>`. Plugins with SHA-256-verified bundled binaries self-stage into isolated `bin/` trees automatically.
+Whenever you later need Kubernetes (`core-k3s`), OpenZFS NAS (`core-nas`), workstation shells (`cli-workstation`), or GNU Emacs/Rosenpass, enable or install them on demand from **System &rarr; Plugins** (`/system/plugins`), `/v1/system/plugins/action`, or `eluvixctl plugin install <id>`. Plugins with SHA-256-verified bundled binaries self-stage into isolated `bin/` trees automatically.
 
 <a id="k3s-storage-edition"></a>
 
@@ -282,6 +282,6 @@ During installation (or via unattended `k3sStorage.role` in YAML / Cloud-Init), 
 
 ## OTA Release Channels &amp; Atomic Updater Guarantees
 
-- **Seeded Channel Configuration (`/etc/axonwall/release-channel`)**: Fresh ISO and `.deb` installations seed `stable` automatically (`0644`), and operators can switch between `stable`, `beta`, and `nightly` in **System &rarr; Updates** (`/system/updates`) or via `POST /api/system/update` (`{ action: "set-channel", channel }`).
+- **Seeded Channel Configuration (`/etc/eluvixos/release-channel`)**: Fresh ISO and `.deb` installations seed `stable` automatically (`0644`), and operators can switch between `stable`, `beta`, and `nightly` in **System &rarr; Updates** (`/system/updates`) or via `POST /api/system/update` (`{ action: "set-channel", channel }`).
 - **Atomic Deferred Live Staging (`axonwall-update`)**: In A/B dual-root mode, `axonwall-update` validates and stages the standby partition, verifies `STAGING_OK=1` (rootfs, `/sbin/init`, kernel), arms GRUB + Slot-A mirror `grubenv`, and writes live `/usr/local/bin` binaries and `slot_versions.json` only after staging and boot arming succeed. Reboot calls (`POST /v1/system/power`) also validate power/kexec availability before arming the next boot slot.
 - **Bundled CLI &amp; Offline Telemetry**: `core-k3s/bundled.json` records `kubectl`, `crictl`, and `ctr` symlink entries alongside `bin/k3s` and `bin/k9s`, and `/system/updates` accurately renders offline fallback status for A/B, ZFSBootMenu (`zbm`), Btrfs (`btrfs`), and Rolling installations.

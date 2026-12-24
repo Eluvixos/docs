@@ -60,10 +60,10 @@ export function DocsSidebar() {
         <p>
           Canonical docs live at{' '}
           <a
-            href="https://axonwall.com/docs"
+            href="https://docs.eluvix.com"
             className="text-sky-400 underline underline-offset-2 hover:text-sky-300"
           >
-            axonwall.com/docs
+            docs.eluvix.com
           </a>
           .
         </p>

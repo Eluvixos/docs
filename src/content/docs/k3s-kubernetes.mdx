@@ -1,12 +1,12 @@
 # Kubernetes (K3s) & OpenEBS Distributed Storage
 
-Axonwall provides modern, lightweight K3s alongside enterprise-grade NAS storage configured via `/etc/axonwall/k3s.yaml`. Both `kubectl`, interactive TUI `k9s` (v0.51.0, alias `k9`, bundled inside `core-k3s` alongside `k3s`), and `helm` v3 are bundled out-of-the-box, paired with our full **Browser K9s Live Explorer** (`/k3s/explorer`). Run containerized workloads directly on your appliance with encrypted WireGuard flannel networking, automated 2-node embedded-etcd HA cluster join, and OpenEBS replicated persistent volumes.
+EluvixOS provides modern, lightweight K3s alongside enterprise-grade NAS storage configured via `/etc/eluvixos/k3s.yaml`. Both `kubectl`, interactive TUI `k9s` (v0.51.0, alias `k9`, bundled inside `core-k3s` alongside `k3s`), and `helm` v3 are bundled out-of-the-box, paired with our full **Browser K9s Live Explorer** (`/k3s/explorer`). Run containerized workloads directly on your appliance with encrypted WireGuard flannel networking, automated 2-node embedded-etcd HA cluster join, and OpenEBS replicated persistent volumes.
 
 **Barebones K3s + Storage Edition (`k3s-storage`):** Deploying a dedicated headless K3s + OpenZFS/OpenEBS node without firewall/NAS bloat? Select the **k3s-storage** edition directly from the unified ISO bootloader or installer TUI (see [Barebones K3s + Storage Guide](/docs/installer-raid-zfs#k3s-storage-edition)) and pair it with our [Hardened Linux 6.12 LTS Kernel & Custom Kernel Studio](/docs/custom-kernel).
 
 ## Embedded K3s Architecture
 
-K3s is packaged as a single binary with zero external dependencies, embedded SQLite/etcd consensus, and native Containerd. Axonwall manages K3s through the privileged Go daemon (`axonwalld`), which generates declarative control plane manifests and reconciles cluster state.
+K3s is packaged as a single binary with zero external dependencies, embedded SQLite/etcd consensus, and native Containerd. EluvixOS manages K3s through the privileged Go daemon (`eluvixd`), which generates declarative control plane manifests and reconciles cluster state.
 
 <a id="wireguard"></a>
 
@@ -18,13 +18,13 @@ Pod-to-pod cross-node traffic is automatically encrypted using Linux kernel Wire
 
 ### Automatic 2-Node HA Join
 
-When `autoJoinHaPeer: true` is enabled, the secondary HA node connects to the primary node over mTLS, fetches the cluster join token via `/api/v1/sync/k3s-token` into `/var/lib/axonwall/k3s-join.token`, and joins the cluster automatically.
+When `autoJoinHaPeer: true` is enabled, the secondary HA node connects to the primary node over mTLS, fetches the cluster join token via `/api/v1/sync/k3s-token` into `/var/lib/eluvixos/k3s-join.token`, and joins the cluster automatically.
 
 ### VIP Ingress Integration
 
-K3s workloads bind directly to Axonwall VRRP Virtual IPs, ensuring that if a physical node experiences hardware failure, traffic routes to the surviving node in under one second.
+K3s workloads bind directly to EluvixOS VRRP Virtual IPs, ensuring that if a physical node experiences hardware failure, traffic routes to the surviving node in under one second.
 
-<CodeBlock title="Declarative K3s, Cilium eBPF CNI, Etcd S3 Snapshots & OpenEBS (/etc/axonwall/k3s.yaml)" language="yaml" code={`k3s:
+<CodeBlock title="Declarative K3s, Cilium eBPF CNI, Etcd S3 Snapshots & OpenEBS (/etc/eluvixos/k3s.yaml)" language="yaml" code={`k3s:
   enabled: true
   clusterCidr: 10.42.0.0/16
   serviceCidr: 10.43.0.0/16
@@ -60,15 +60,15 @@ Choose between lightweight `flannel` (WireGuard-native) for minimalist edge appl
 
 ### Kube-Proxy-Less Cilium eBPF + Hubble
 
-When `cniPlugin: "cilium-ebpf"` is selected, `axonwalld` automatically compiles K3s with `flannel-backend: none`, `disable-network-policy: true`, `disable: [servicelb]`, and `disable-kube-proxy: true`, deploying Cilium HelmChartConfig with socket-level eBPF Service load-balancing (`kubeProxyReplacement: true`), WireGuard encryption, `CiliumLoadBalancerIPPool` / `CiliumL2AnnouncementPolicy` (`serviceLbPools`), and Hubble L7 observability. Cilium `bgpControlPlane` and `CiliumBGPPeeringPolicy` CRDs activate only when `frr-routing` (`frr.enabled && frr.bgp.enabled`) is also enabled. On default `flannel` clusters, Klipper `servicelb` remains active unless explicitly disabled, and `barebones-storage` (`k3s-storage`) profiles default `openEbs.zfsLocalPvPool` consistently to `tank/k8s`.
+When `cniPlugin: "cilium-ebpf"` is selected, `eluvixd` automatically compiles K3s with `flannel-backend: none`, `disable-network-policy: true`, `disable: [servicelb]`, and `disable-kube-proxy: true`, deploying Cilium HelmChartConfig with socket-level eBPF Service load-balancing (`kubeProxyReplacement: true`), WireGuard encryption, `CiliumLoadBalancerIPPool` / `CiliumL2AnnouncementPolicy` (`serviceLbPools`), and Hubble L7 observability. Cilium `bgpControlPlane` and `CiliumBGPPeeringPolicy` CRDs activate only when `frr-routing` (`frr.enabled && frr.bgp.enabled`) is also enabled. On default `flannel` clusters, Klipper `servicelb` remains active unless explicitly disabled, and `barebones-storage` (`k3s-storage`) profiles default `openEbs.zfsLocalPvPool` consistently to `tank/k8s`.
 
 ### On-Demand & S3 Embedded Etcd Snapshots
 
-Trigger point-in-time control-plane snapshots (`axonwallctl k3s etcd-save [name]`), enumerate local & S3-replicated snapshots (`axonwallctl k3s etcd-snapshots`), and execute guarded cluster restores (`axonwallctl k3s etcd-restore <name>`) from the Web Console (`/k3s/cluster`), CLI, or `mcp_manage_k3s_cluster`.
+Trigger point-in-time control-plane snapshots (`eluvixctl k3s etcd-save [name]`), enumerate local & S3-replicated snapshots (`eluvixctl k3s etcd-snapshots`), and execute guarded cluster restores (`eluvixctl k3s etcd-restore <name>`) from the Web Console (`/k3s/cluster`), CLI, or `mcp_manage_k3s_cluster`.
 
 ## OpenEBS CSI StorageClasses
 
-Axonwall provisions two production-grade OpenEBS StorageClasses out of the box:
+EluvixOS provisions two production-grade OpenEBS StorageClasses out of the box:
 
 <a id="zfs-localpv"></a>
 
@@ -80,7 +80,7 @@ Provisions dynamic volumes directly on your host ZFS pool (`zfs.csi.openebs.io`)
 
 **axonwall-replicated-ha**Default CSI
 
-Synchronous 2-node block replication over NVMe-oF (`io.openebs.csi-mayastor`). Every write is mirrored across both HA Axonwall appliances in real time. If node 1 drops, stateful workloads restart on node 2 instantly with zero data loss.
+Synchronous 2-node block replication over NVMe-oF (`io.openebs.csi-mayastor`). Every write is mirrored across both HA EluvixOS appliances in real time. If node 1 drops, stateful workloads restart on node 2 instantly with zero data loss.
 
 <CodeBlock title="Sample PersistentVolumeClaim (PVC)" language="yaml" code={`apiVersion: v1
 kind: PersistentVolumeClaim
@@ -99,11 +99,11 @@ spec:
 
 ## Kubeconfig Permissions, HA VIP Sync & Remote Workstation Merge
 
-By default, upstream K3s writes `/etc/rancher/k3s/k3s.yaml` with `0600 root:root` permissions, blocking non-root administrators and the Web Console API. When `axonwalld` provisions K3s, it enforces group-readable kubeconfig access (`write-kubeconfig-mode: "0640"`, `write-kubeconfig-group: "axonwall-api"`) and ships first-class kubeconfig sync utilities:
+By default, upstream K3s writes `/etc/rancher/k3s/k3s.yaml` with `0600 root:root` permissions, blocking non-root administrators and the Web Console API. When `eluvixd` provisions K3s, it enforces group-readable kubeconfig access (`write-kubeconfig-mode: "0640"`, `write-kubeconfig-group: "axonwall-api"`) and ships first-class kubeconfig sync utilities:
 
 ### 1. Local Admin Sync
 
-Run `axonwall-kubeconfig` (or `axonwallctl kubeconfig`) as your SSH admin user to copy and chmod `~/.kube/config` (`0600`) for immediate `kubectl` and `helm` v3 usage without `sudo`.
+Run `axonwall-kubeconfig` (or `eluvixctl kubeconfig`) as your SSH admin user to copy and chmod `~/.kube/config` (`0600`) for immediate `kubectl` and `helm` v3 usage without `sudo`.
 
 ### 2. HA Floating VIP Endpoint (--vip)
 
@@ -113,15 +113,15 @@ Pass `--vip` to automatically rewrite `server: https://127.0.0.1:6443` to your a
 
 From a developer workstation, run `./scripts/update-kubeconfig.sh` over SSH to fetch the cluster certificate and non-destructively merge the `axonwall` context into your local multi-cluster `~/.kube/config`.
 
-<CodeBlock title="Local, HA VIP & Remote Workstation Kubeconfig Sync" language="bash" code={`# On the Axonwall appliance: launch k9s directly over SSH (KUBECONFIG auto-detected) or sync ~/.kube/config
+<CodeBlock title="Local, HA VIP & Remote Workstation Kubeconfig Sync" language="bash" code={`# On the EluvixOS appliance: launch k9s directly over SSH (KUBECONFIG auto-detected) or sync ~/.kube/config
 axonwall-kubeconfig
 kubectl get nodes -o wide
 k9s -A
 
 # On a 2-Host HA cluster: bind kubeconfig server URL to the floating VRRP VIP
 axonwall-kubeconfig --vip
-# Equivalent axonwallctl subcommand (prints or writes VIP-rewritten kubeconfig):
-axonwallctl kubeconfig --vip
+# Equivalent eluvixctl subcommand (prints or writes VIP-rewritten kubeconfig):
+eluvixctl kubeconfig --vip
 
 # From your remote Linux/macOS workstation: fetch & merge over SSH
 ./scripts/update-kubeconfig.sh user@10.80.0.202 --vip
@@ -142,15 +142,15 @@ Manage cluster scheduling boundaries directly from [/k3s/cluster](/k3s/cluster) 
 
 ## Runtime Hardening, BPF-LSM Allowlist & VOW Operator Bootstrap
 
-- **`LimitMEMLOCK=infinity` & Dynamic `runc` Allowlist**: Both `k3s.service` and `k3s-agent.service` configure `LimitMEMLOCK=infinity`, while `LsmGuardManager` in `axonwalld` automatically allowlists `k3s`, `crun`, `tc`, `/var/lib/rancher/k3s/data/current/bin/runc`, and dynamically unpacked `/var/lib/rancher/k3s/data/*/bin/runc` binaries (`RefreshAllowlist()`) around K3s restarts so cgroupv2 eBPF device hooks load cleanly under enforcing BPF-LSM.
+- **`LimitMEMLOCK=infinity` & Dynamic `runc` Allowlist**: Both `k3s.service` and `k3s-agent.service` configure `LimitMEMLOCK=infinity`, while `LsmGuardManager` in `eluvixd` automatically allowlists `k3s`, `crun`, `tc`, `/var/lib/rancher/k3s/data/current/bin/runc`, and dynamically unpacked `/var/lib/rancher/k3s/data/*/bin/runc` binaries (`RefreshAllowlist()`) around K3s restarts so cgroupv2 eBPF device hooks load cleanly under enforcing BPF-LSM.
 - **Single-Node Etcd Peer IP Drift Recovery**: When migrating a primary LAN IP on standalone `cluster-init: true` servers (`k3sConfigJoinsRemoteServer == false`), `maybeHealSingleNodeEtcdPeerIpDrift` polls K3s logs across a 12-second window even when HA VRRP uses `role: backup` with an empty `peerAddress`.
 - **Automatic VOW Operator Bootstrap**: `ApplyVowConfig` stages daemon-trusted `01-axonwall-vow-operators.yaml` (`HelmChart` installers for `argocd` and/or `flux2`) whenever `axonwall-vow.yaml` references `argoproj.io/` or `toolkit.fluxcd.io/` custom resources.
 
 ## Linux 6.9+ User Namespaces (\`hostUsers: false\`) & \`BPF_TOKEN\` Pods
 
-Setting `enableUserNamespaces: true` in `/etc/axonwall/k3s.yaml` compiles `UserNamespacesSupport=true` across `kube-apiserver` and `kubelet` in `/etc/rancher/k3s/config.yaml`. Combined with `bpfTokenProfiles`, K3s workloads can run inside isolated User Namespaces (`hostUsers: false`) and mount a delegated `bpffs` directory at `/sys/fs/bpf` with `LIBBPF_BPF_TOKEN_PATH=/sys/fs/bpf`—loading XDP/TC/Socket networking eBPF programs while Axonwall BPF-LSM blocks `kprobe/tracepoint/lsm` Ring-0 memory reads:
+Setting `enableUserNamespaces: true` in `/etc/eluvixos/k3s.yaml` compiles `UserNamespacesSupport=true` across `kube-apiserver` and `kubelet` in `/etc/rancher/k3s/config.yaml`. Combined with `bpfTokenProfiles`, K3s workloads can run inside isolated User Namespaces (`hostUsers: false`) and mount a delegated `bpffs` directory at `/sys/fs/bpf` with `LIBBPF_BPF_TOKEN_PATH=/sys/fs/bpf`—loading XDP/TC/Socket networking eBPF programs while EluvixOS BPF-LSM blocks `kprobe/tracepoint/lsm` Ring-0 memory reads:
 
-<CodeBlock title="Rootless K3s UserNS DaemonSet Using Linux 6.9+ BPF_TOKEN (axonwallctl ebpf render-k3s)" language="yaml" code={`apiVersion: apps/v1
+<CodeBlock title="Rootless K3s UserNS DaemonSet Using Linux 6.9+ BPF_TOKEN (eluvixctl ebpf render-k3s)" language="yaml" code={`apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: ebpf-packet-sensor
@@ -189,7 +189,7 @@ spec:
 
 ## Central Analytics Stack (`axonwall-analytics` Helm Chart)
 
-Dedicated `k3s-storage` appliances can deploy the bundled `deploy/k8s/helm/axonwall-analytics` Helm chart backed by `axonwall-zfs-local` StorageClasses (via `values-homelab.yaml`, `values-standard.yaml`, or `values-enterprise.yaml`, or automatically during firstboot via `packaging/k3s-storage/02-axonwall-analytics-helmchart.yaml.example`). It deploys ClickHouse, VictoriaMetrics, VictoriaLogs, unprivileged `axonwalld --mode=collector`, and `axonwall-controller` so edge gateways stay free to route packets.
+Dedicated `k3s-storage` appliances can deploy the bundled `deploy/k8s/helm/axonwall-analytics` Helm chart backed by `axonwall-zfs-local` StorageClasses (via `values-homelab.yaml`, `values-standard.yaml`, or `values-enterprise.yaml`, or automatically during firstboot via `packaging/k3s-storage/02-axonwall-analytics-helmchart.yaml.example`). It deploys ClickHouse, VictoriaMetrics, VictoriaLogs, unprivileged `eluvixd --mode=collector`, and `axonwall-controller` so edge gateways stay free to route packets.
 
 <a id="edge-443-haproxy"></a>
 
@@ -198,7 +198,7 @@ Dedicated `k3s-storage` appliances can deploy the bundled `deploy/k8s/helm/axonw
 When an AxonWall edge node runs both local HTTPS services (such as Caddy for `portal.axonwall.com`, `mesh.axonwall.com`, `vox.axonwall.com`, and `watch.axonwall.com`) and K3s `ingress-nginx`, use **Routing → HAProxy & Edge 443** (`/routing/haproxy`) to put HAProxy in charge of `:443`:
 
 1. Click **Load Edge 443 Preset** to configure HAProxy in `mode tcp` with SNI inspection (`req.ssl_hello_type 1`), routing Caddy hostnames (`mesh.axonwall.com`, `vox.axonwall.com`) to `127.0.0.1:8443` and forwarding all other `:443` traffic (including `portal.axonwall.com` and `watch.axonwall.com`) to `ingress-nginx-controller` (`127.0.0.1:31121`).
-2. **Automatic Traefik `ClusterIP` Coexistence**: Whenever HAProxy binds `:80` or `:443`, `axonwalld` automatically emits `/var/lib/rancher/k3s/server/manifests/axonwall-traefik-config.yaml` (`HelmChartConfig`) switching K3s Traefik to `type: ClusterIP` so Klipper `ServiceLB` cannot hijack port `443` via `PREROUTING` DNAT. Bundled monitoring and service manifests align on `ingressClassName: traefik`.
+2. **Automatic Traefik `ClusterIP` Coexistence**: Whenever HAProxy binds `:80` or `:443`, `eluvixd` automatically emits `/var/lib/rancher/k3s/server/manifests/axonwall-traefik-config.yaml` (`HelmChartConfig`) switching K3s Traefik to `type: ClusterIP` so Klipper `ServiceLB` cannot hijack port `443` via `PREROUTING` DNAT. Bundled monitoring and service manifests align on `ingressClassName: traefik`.
 3. Move Caddy to `https_port 8443` (`bind 127.0.0.1`) and exclude the edge node from K3s `svclb` (`k3s kubectl label node <edge-node> svccontroller.k3s.cattle.io/enablelb=false --overwrite`) when running `ingress-nginx` alongside HAProxy.
-4. `axonwalld` validates `node-label` arrays in `k3s config.yaml` bundles automatically.
+4. `eluvixd` validates `node-label` arrays in `k3s config.yaml` bundles automatically.
 5. DeckNexus can also be deployed directly into K3s via the `deploy/k8s/helm/decknexus` Helm chart behind `ingress-nginx` (`portal.axonwall.com`), backed by `openebs-lvmpv` and OpenLDAP LDAPS (`:636`).

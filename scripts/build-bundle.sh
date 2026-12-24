@@ -39,7 +39,7 @@ while [[ $# -gt 0 ]]; do
       cat <<'EOF'
 Usage: scripts/build-bundle.sh [--version <version>] [--output-dir <dir>]
 
-Builds the offline Axonwall documentation bundle tarball (served by the
+Builds the offline EluvixOS documentation bundle tarball (served by the
 console under /api/docs-bundle/) into bundle-output/ (or --output-dir).
 EOF
       exit 0
@@ -140,7 +140,7 @@ for (const name of fs.readdirSync(contentDir)) {
   );
   // The live demo sandbox is a site feature, not a console page; point it
   // at axonwall.com (it would 404 on the appliance).
-  s = s.split("](/demo)").join("](https://axonwall.com/demo)");
+  s = s.split("](/demo)").join("](https://eluvix.com/demo)");
   fs.writeFileSync(p, s);
 }
 PATCH_EOF

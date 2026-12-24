@@ -1,6 +1,6 @@
 # Migration Studio & 9-Vendor Importer
 
-Consolidate legacy firewalls, hypervisors, and NAS appliances onto a single Linux 6.12 LTS Axonwall host (enable via the opt-in `firewall-importer` plugin in `/system/plugins`). Powered by `@axonwall/lib/import`, `axonwallctl import`, and the `mcp_import_competitor_config` MCP tool, Migration Studio parses **9 vendor formats**—`pfSense® XML`, `OPNsense® XML`, `Proxmox VE 8.x`, `TrueNAS SCALE`, `Cisco IOS / ASA / FTD`, `VyOS`, `MikroTik RouterOS (.rsc)`, `iptables-save`, and `firewalld XML`—with mathematical rule-shadowing, subnet-collision audits, and non-destructive multi-appliance merging.
+Consolidate legacy firewalls, hypervisors, and NAS appliances onto a single Linux 6.12 LTS EluvixOS host (enable via the opt-in `firewall-importer` plugin in `/system/plugins`). Powered by `@eluvixos/lib/import`, `eluvixctl import`, and the `mcp_import_competitor_config` MCP tool, Migration Studio parses **9 vendor formats**—`pfSense® XML`, `OPNsense® XML`, `Proxmox VE 8.x`, `TrueNAS SCALE`, `Cisco IOS / ASA / FTD`, `VyOS`, `MikroTik RouterOS (.rsc)`, `iptables-save`, and `firewalld XML`—with mathematical rule-shadowing, subnet-collision audits, and non-destructive multi-appliance merging.
 
 <a id="supported-platforms"></a>
 
@@ -44,13 +44,13 @@ Translates `*filter` and `*nat` dumps (`INPUT`, `FORWARD`, `PREROUTING`, `POSTRO
 
 ### 9. RHEL / Fedora firewalld XML (`firewalld`)
 
-Parses `/etc/firewalld/zones/*.xml` and ipset definitions—converting zone services, rich rules, port forwards, and masquerading flags into declarative Axonwall aliases and rules.
+Parses `/etc/firewalld/zones/*.xml` and ipset definitions—converting zone services, rich rules, port forwards, and masquerading flags into declarative EluvixOS aliases and rules.
 
 <a id="proxmox-truenas"></a>
 
 ## Consolidating Proxmox VE 8.x & TrueNAS SCALE
 
-Axonwall eliminates the need to maintain separate OPNsense, Proxmox VE, and TrueNAS SCALE servers. You can import an OPNsense perimeter XML, a Proxmox VE hypervisor bundle, and a TrueNAS SCALE storage export sequentially using `mergeFirewallConfigs()` (`--merge`) so all 5 core roles converge into `/etc/axonwall/*.yaml` without overwriting existing interfaces or rules:
+EluvixOS eliminates the need to maintain separate OPNsense, Proxmox VE, and TrueNAS SCALE servers. You can import an OPNsense perimeter XML, a Proxmox VE hypervisor bundle, and a TrueNAS SCALE storage export sequentially using `mergeFirewallConfigs()` (`--merge`) so all 5 core roles converge into `/etc/eluvixos/*.yaml` without overwriting existing interfaces or rules:
 
 **Proxmox VE 8.x Translation Matrix**
 
@@ -68,7 +68,7 @@ Axonwall eliminates the need to maintain separate OPNsense, Proxmox VE, and True
 
 ## Rule Shadowing & Dead-Rule Detection
 
-Over years of maintenance, legacy firewalls accumulate redundant, obsolete, and shadowed rules. Axonwall's Policy Analyzer conducts deep mathematical set analysis before importing rules:
+Over years of maintenance, legacy firewalls accumulate redundant, obsolete, and shadowed rules. EluvixOS's Policy Analyzer conducts deep mathematical set analysis before importing rules:
 
 ### How Rule Shadowing Occurs
 
@@ -78,7 +78,7 @@ Rule 1 (A): Pass TCP from 10.0.0.0/16 to any port 443
 
 Rule 2 (B): Pass TCP from 10.0.1.0/24 to any port 443 [SHADOWED]
 
-Axonwall flags shadowed rules directly in the Migration UI, allowing administrators to prune dead security policies before committing them into nftables.
+EluvixOS flags shadowed rules directly in the Migration UI, allowing administrators to prune dead security policies before committing them into nftables.
 
 <a id="subnet-collisions"></a>
 
@@ -90,30 +90,30 @@ The analyzer verifies that imported network prefixes do not collide with active 
 
 ## Non-Destructive Multi-Appliance Merge, CLI & MCP Import
 
-Unlike legacy tools that force an "all-or-nothing" overwrite, Axonwall provides an interactive selective merge engine across Web UI, CLI, and MCP:
+Unlike legacy tools that force an "all-or-nothing" overwrite, EluvixOS provides an interactive selective merge engine across Web UI, CLI, and MCP:
 
 **Skip Strategy**
 
-Retains existing Axonwall entity and discards the imported duplicate with identical identifier.
+Retains existing EluvixOS entity and discards the imported duplicate with identical identifier.
 
 **Overwrite Strategy**
 
-Replaces the active Axonwall object with the newly imported configuration definition.
+Replaces the active EluvixOS object with the newly imported configuration definition.
 
 **Rename Strategy**
 
 Preserves both objects by automatically suffixing the imported record with `_imported`.
 
-<CodeBlock title="Consolidating OPNsense + Proxmox VE + TrueNAS SCALE via axonwallctl import" language="bash" code={`# 1. Dry-run auto-detection & shadowing audit on an OPNsense XML backup
-axonwallctl import ./opnsense-backup.xml
+<CodeBlock title="Consolidating OPNsense + Proxmox VE + TrueNAS SCALE via eluvixctl import" language="bash" code={`# 1. Dry-run auto-detection & shadowing audit on an OPNsense XML backup
+eluvixctl import ./opnsense-backup.xml
 
 # 2. Stage OPNsense perimeter rules + non-destructively merge Proxmox VE VMs/LXC & TrueNAS ZFS shares
-sudo axonwallctl import ./opnsense-backup.xml --type opnsense --stage
-sudo axonwallctl import ./proxmox-cluster-export.conf --type proxmox --merge --stage
-sudo axonwallctl import ./truenas-scale-config.json --type truenas --merge --stage --apply
+sudo eluvixctl import ./opnsense-backup.xml --type opnsense --stage
+sudo eluvixctl import ./proxmox-cluster-export.conf --type proxmox --merge --stage
+sudo eluvixctl import ./truenas-scale-config.json --type truenas --merge --stage --apply
 
 # 3. Confirm within the 120s Commit-Confirm safety window once reachability is verified
-sudo axonwallctl confirm`} />
+sudo eluvixctl confirm`} />
 
 <Callout type="tip" title="Web Console & Guardrailed MCP Access">
 Access the Unified Appliance Migration Studio in your running appliance at `System > Appliance Migration Studio (/system/import)`, or invoke `mcp_import_competitor_config` from an authorized MCP copilot for dry-run parsing and Commit-Confirm staging.

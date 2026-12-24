@@ -3,8 +3,8 @@ import { canonicalDocsUrl } from '@/lib/canonical';
 import Guide from '@/content/docs/kvm-lxc-hypervisor.mdx';
 
 export const metadata: Metadata = {
-  title: 'KVM/QEMU Virtual Machines, LXC & Hosted Edge Hypervisor | Axonwall Documentation',
-  description: 'Technical documentation for the Axonwall Hypervisor (core-virt): Type-1 KVM/QEMU VMs, OVMF Secure Boot + swtpm TPM 2.0, VirtioFS ZFS shares, CPU Pinning/NUMA/Hugepages, ZFS Zero-Copy Clones & Live Migration, Libvirt XML, Per-VM Security Groups, unprivileged LXC containers, PCIe VFIO/SR-IOV passthrough, and Hosted Edge UKI.',
+  title: 'KVM/QEMU Virtual Machines, LXC & Hosted Edge Hypervisor | EluvixOS Documentation',
+  description: 'Technical documentation for the EluvixOS Hypervisor (core-virt): Type-1 KVM/QEMU VMs, OVMF Secure Boot + swtpm TPM 2.0, VirtioFS ZFS shares, CPU Pinning/NUMA/Hugepages, ZFS Zero-Copy Clones & Live Migration, Libvirt XML, Per-VM Security Groups, unprivileged LXC containers, PCIe VFIO/SR-IOV passthrough, and Hosted Edge UKI.',
   alternates: { canonical: canonicalDocsUrl('/kvm-lxc-hypervisor') },
 };
 

@@ -1,9 +1,9 @@
 # Axonwall UKI API v1 & Custom Binary Bundling
 
-Axonwall is cleanly separated into two layers:
+EluvixOS is cleanly separated into two layers:
 
-- **Axonwall Proper** — the self-contained pure-Go dataplane binary (`apps/axonwall-satellite`, compiled with `CGO_ENABLED=0`) embedded as PID 1 (`/init`) inside a Zero-Shell UEFI Unified Kernel Image (`.efi`). It needs zero Node.js, Python, shell, or loadable kernel modules.
-- **Ecosystem OS** — the Next.js control plane, Ink TUI, `axonwallctl`, `axonwall-controller`, and full appliance services operating as a compliant configurator over the versioned **Axonwall UKI API v1**, plus **Axonwall Studio** (`/fleet/uki-builder` and `/system/kernel`) for composing custom UKIs.
+- **EluvixOS Proper** — the self-contained pure-Go dataplane binary (`apps/axonwall-satellite`, compiled with `CGO_ENABLED=0`) embedded as PID 1 (`/init`) inside a Zero-Shell UEFI Unified Kernel Image (`.efi`). It needs zero Node.js, Python, shell, or loadable kernel modules.
+- **Ecosystem OS** — the Next.js control plane, Ink TUI, `eluvixctl`, `axonwall-controller`, and full appliance services operating as a compliant configurator over the versioned **Axonwall UKI API v1**, plus **Axonwall Studio** (`/fleet/uki-builder` and `/system/kernel`) for composing custom UKIs.
 
 ---
 
@@ -12,7 +12,7 @@ Axonwall is cleanly separated into two layers:
 The exact same `http.Handler` inside `apps/axonwall-satellite/engine/uki_api.go` serves both modes:
 
 1. **Inbound Standalone HTTPS (TLS 1.3)**: Enabled via `-api-listen <ip>:<port>`, kernel cmdline `axonwall.api=<ip>:<port>`, or trusted (non-IMDS) Cloud-Init `apiListen`. Pair with `-standalone` (or `axonwall.hub=standalone`) to run completely independently without dialing a Hub.
-2. **Outbound Hub WebSocket Tunnel**: When connected to an Axonwall Hub (`axonwall-controller`), requests arrive as `UKI_API_REQUEST` envelopes over the existing mTLS WebSocket and dispatch in-memory via `DispatchTunnelRequest`.
+2. **Outbound Hub WebSocket Tunnel**: When connected to an EluvixOS Hub (`axonwall-controller`), requests arrive as `UKI_API_REQUEST` envelopes over the existing mTLS WebSocket and dispatch in-memory via `DispatchTunnelRequest`.
 
 <Callout type="warning" title="Fail-Closed Binding &amp; Authentication">
 Wildcard bindings (`0.0.0.0`, `::`, `:8443`) are rejected unless `-api-allow-any` is explicitly passed. Every `/api/v1/*` request requires either a verified mTLS client certificate or a constant-time Bearer token match; missing credentials return HTTP `401`. Unauthenticated Cloud-Init IMDS payloads can never set `apiListen`, `standalone`, or credentials.
@@ -26,11 +26,11 @@ Boot an Axonwall UKI with no Hub dependency:
 
 <CodeBlock title="Kernel cmdline for standalone Axonwall UKI" language="text" code={`axonwall.hub=standalone axonwall.api=10.0.0.1:8443 axonwall.wan=eth0:dhcp axonwall.lan=eth1:10.0.0.1/24`} />
 
-Provision credentials under `/etc/axonwall/`:
+Provision credentials under `/etc/eluvixos/`:
 
-- TLS server cert & key: `/etc/axonwall/certs/api.crt` and `/etc/axonwall/certs/api.key` (falls back to `satellite.crt`/`satellite.key` when present)
-- Client CA for mutual TLS: `/etc/axonwall/certs/ca.crt` (or `-api-ca <path>`)
-- Optional Bearer token file: `/etc/axonwall/api.token` (or `AXONWALL_API_TOKEN` / `-api-token`)
+- TLS server cert & key: `/etc/eluvixos/certs/api.crt` and `/etc/eluvixos/certs/api.key` (falls back to `satellite.crt`/`satellite.key` when present)
+- Client CA for mutual TLS: `/etc/eluvixos/certs/ca.crt` (or `-api-ca <path>`)
+- Optional Bearer token file: `/etc/eluvixos/api.token` (or `AXONWALL_API_TOKEN` / `-api-token`)
 
 ---
 
@@ -40,7 +40,7 @@ Provision credentials under `/etc/axonwall/`:
 | --- | --- |
 | `GET /openapi.json` | Self-contained OpenAPI 3.1.0 specification |
 | `GET /api/v1/status` | Node identity, HA/VRRP role, `nftables` state, harvester, metrics & companions |
-| `GET /api/v1/manifest` | Embedded `/etc/axonwall/uki-manifest.json` (SKU, binaries, SHA-256, services) |
+| `GET /api/v1/manifest` | Embedded `/etc/eluvixos/uki-manifest.json` (SKU, binaries, SHA-256, services) |
 | `GET / PUT /api/v1/config` | Read active or apply declarative `UkiDesiredConfig` (optional `confirmTimeoutSec` deadman rollback) |
 | `POST /api/v1/config/compile` | Dry-run validate & compile `UkiDesiredConfig` natively in Go to `nftables` |
 | `POST /api/v1/config/confirm` | Confirm pending configuration and disarm rollback timer |
@@ -103,7 +103,7 @@ For reproducible builds including supervised `autoStart` daemons, use `--recipe-
   "binaries": [
     {
       "name": "my-metrics",
-      "hostPath": "/var/lib/axonwall/edge-uki/uploads/my-metrics",
+      "hostPath": "/var/lib/eluvixos/edge-uki/uploads/my-metrics",
       "destPath": "/usr/bin/my-metrics"
     }
   ],
@@ -131,13 +131,13 @@ For reproducible builds including supervised `autoStart` daemons, use `--recipe-
 
 In the Ecosystem OS, **Axonwall Studio** unifies custom UKI image building (`/fleet/uki-builder`), live dual-mode UKI API configuration (`Live UKI API Configurator` tab), and host kernel hardening (`/system/kernel`).
 
-From the terminal, `axonwallctl uki` speaks to both standalone and Hub-tunneled UKIs:
+From the terminal, `eluvixctl uki` speaks to both standalone and Hub-tunneled UKIs:
 
-<CodeBlock title="Configure Axonwall UKIs from axonwallctl" language="bash" code={`# Direct standalone HTTPS mode
-axonwallctl uki status --url https://10.0.0.1:8443 --token "$AXONWALL_API_TOKEN"
-axonwallctl uki manifest --url https://10.0.0.1:8443 --token "$AXONWALL_API_TOKEN"
+<CodeBlock title="Configure Axonwall UKIs from eluvixctl" language="bash" code={`# Direct standalone HTTPS mode
+eluvixctl uki status --url https://10.0.0.1:8443 --token "$AXONWALL_API_TOKEN"
+eluvixctl uki manifest --url https://10.0.0.1:8443 --token "$AXONWALL_API_TOKEN"
 
 # Hub-tunneled mode (uses existing mTLS WebSocket)
-axonwallctl uki companions --satellite zeus
-axonwallctl uki apply --satellite zeus --file ./uki-config.json
-axonwallctl uki confirm --satellite zeus`} />
+eluvixctl uki companions --satellite zeus
+eluvixctl uki apply --satellite zeus --file ./uki-config.json
+eluvixctl uki confirm --satellite zeus`} />

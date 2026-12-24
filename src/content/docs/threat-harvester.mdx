@@ -1,12 +1,12 @@
-# Axonwall Blackbox: Extreme eBPF Threat-LLM Harvester
+# EluvixOS Blackbox: Extreme eBPF Threat-LLM Harvester
 
-`ebpf-threat-harvester` is Axonwall's strictly opt-in Ring-0 flight recorder and security corpus pipeline (`/security/threat-harvester`). It fuses wire-plane packet kinematics, kernel process/memory-execution lineage, and optional guarded TLS cleartext slices into privacy-scrubbed **Causal Episode ChatML JSONL** and **Apache Parquet 1.0** datasets for training sovereign threat-detection LLMs.
+`ebpf-threat-harvester` is EluvixOS's strictly opt-in Ring-0 flight recorder and security corpus pipeline (`/security/threat-harvester`). It fuses wire-plane packet kinematics, kernel process/memory-execution lineage, and optional guarded TLS cleartext slices into privacy-scrubbed **Causal Episode ChatML JSONL** and **Apache Parquet 1.0** datasets for training sovereign threat-detection LLMs.
 
 <a id="architecture"></a>
 
 ## 1. Unified Multi-Plane Ring-0 eBPF Flight Recorder
 
-Compiled from CO-RE C (`apps/axonwalld/ebpf/threat_harvester.c`) via `bpf2go`, the harvester attaches across network and host planes simultaneously and joins wire flows to process ancestry using kernel `socket_cookie`, `cgroup_id`, and `pid`:
+Compiled from CO-RE C (`apps/eluvixd/ebpf/threat_harvester.c`) via `bpf2go`, the harvester attaches across network and host planes simultaneously and joins wire flows to process ancestry using kernel `socket_cookie`, `cgroup_id`, and `pid`:
 
 Wire Plane (`tc_harvester_ingress` / `tc_harvester_egress`)
 
@@ -41,7 +41,7 @@ The 25-check kernel audit includes rule `ebpf-tcx-uprobe-harvester`, verifying `
 ## 2. Opt-In Posture, Pre-Disk DLP & Control-Plane Exclusions
 
 <Callout type="warning" title="Strictly Opt-In with Hardcoded Control-Plane Safeguards">
-`ebpf-threat-harvester` ships disabled (`defaultEnabled: false`). Even when enabled, dangerous wildcards (`*`) in `tlsUprobeAllowlist` are rejected, and `IsBinaryAllowedForTlsUprobe` unconditionally blocks attachment to control-plane daemons: `axonwalld`, `sshd`, `eluvix`, `slapd`, `vault`, `minio`, `k3s`, `containerd`, `systemd`, and `postgres`.
+`ebpf-threat-harvester` ships disabled (`defaultEnabled: false`). Even when enabled, dangerous wildcards (`*`) in `tlsUprobeAllowlist` are rejected, and `IsBinaryAllowedForTlsUprobe` unconditionally blocks attachment to control-plane daemons: `eluvixd`, `sshd`, `eluvix`, `slapd`, `vault`, `minio`, `k3s`, `containerd`, `systemd`, and `postgres`.
 </Callout>
 
 - **Pre-Disk Structural DLP Redaction (`ScrubThreatPayload`):** Secrets—including Bearer/JWT tokens, `Authorization` headers, cookies, API keys ( `sk-*` , `AKIA*` ), PEM private key blocks, and passwords—are structurally masked before any episode hits disk.
@@ -68,21 +68,21 @@ Optional OpenAI-compatible Teacher-LLM (`maxCallsPerHour` budget) distills MITRE
 
 ## 4. Dual-Track Corpus Format, ZFS Spool & Vault S3 Shipper
 
-Spool storage under `/var/lib/axonwall/threat-corpus` automatically provisions a dedicated OpenZFS child dataset with `compression=zstd` and hard `refquota` when backed by OpenZFS (or byte-capped eviction that preserves pinned Gold/reviewed episodes on standard filesystems). Exporting produces a `.tar.zst` archive containing:
+Spool storage under `/var/lib/eluvixos/threat-corpus` automatically provisions a dedicated OpenZFS child dataset with `compression=zstd` and hard `refquota` when backed by OpenZFS (or byte-capped eviction that preserves pinned Gold/reviewed episodes on standard filesystems). Exporting produces a `.tar.zst` archive containing:
 
 **train.jsonl & val.jsonl (ChatML SFT / RLVR)**
 
-Chronological Causal Episode prompts with `system`, `user` (flow tuple, JA4T, pktSizes/IAT vector, cgroup/proc lineage, DLP-redacted payload), and `assistant` (MITRE ATT&CK analysis + recommended Axonwall MCP tool call) plus `manifest.json` checksums.
+Chronological Causal Episode prompts with `system`, `user` (flow tuple, JA4T, pktSizes/IAT vector, cgroup/proc lineage, DLP-redacted payload), and `assistant` (MITRE ATT&CK analysis + recommended EluvixOS MCP tool call) plus `manifest.json` checksums.
 
 **features.parquet (Apache Parquet 1.0)**
 
-Pure-Go spec-compliant Parquet tabular matrix for classical GBDT / anomaly pre-filtering alongside LLM fine-tuning, shipped directly to MinIO / Axonwall Vault / S3 via the built-in stdlib AWS SigV4 `PUT` shipper.
+Pure-Go spec-compliant Parquet tabular matrix for classical GBDT / anomaly pre-filtering alongside LLM fine-tuning, shipped directly to MinIO / EluvixOS Vault / S3 via the built-in stdlib AWS SigV4 `PUT` shipper.
 
 <a id="configuration"></a>
 
-## 5. Declarative `/etc/axonwall/security.yaml` Schema
+## 5. Declarative `/etc/eluvixos/security.yaml` Schema
 
-<CodeBlock title="/etc/axonwall/security.yaml (compiled to 0600 /etc/axonwall/managed/threat_harvester_config.json)" language="yaml" code={`threatHarvester:
+<CodeBlock title="/etc/eluvixos/security.yaml (compiled to 0600 /etc/eluvixos/managed/threat_harvester_config.json)" language="yaml" code={`threatHarvester:
   enabled: true
   captureMode: adaptive
   watchedInterfaces: ["wan0", "lan0"]
@@ -90,7 +90,7 @@ Pure-Go spec-compliant Parquet tabular matrix for classical GBDT / anomaly pre-f
   maxPayloadBytes: 4096
   correlationWindowSec: 45
   benignSampleRate: 0.005
-  spoolDir: /var/lib/axonwall/threat-corpus
+  spoolDir: /var/lib/eluvixos/threat-corpus
   maxSpoolGb: 10
   pinGoldEpisodes: true
   enableTlsUprobes: false
@@ -111,26 +111,26 @@ Pure-Go spec-compliant Parquet tabular matrix for classical GBDT / anomaly pre-f
 
 <a id="cli-api"></a>
 
-## 6. CLI (`axonwallctl harvester`) & API Reference
+## 6. CLI (`eluvixctl harvester`) & API Reference
 
-<CodeBlock title="Enable, simulate, curate, export, and ship threat corpora from the CLI" language="bash" code={`# Enable the opt-in plugin in DesiredState and reconcile axonwalld
-sudo axonwallctl plugin enable ebpf-threat-harvester && sudo axonwallctl apply --no-confirm
+<CodeBlock title="Enable, simulate, curate, export, and ship threat corpora from the CLI" language="bash" code={`# Enable the opt-in plugin in DesiredState and reconcile eluvixd
+sudo eluvixctl plugin enable ebpf-threat-harvester && sudo eluvixctl apply --no-confirm
 
 # Inspect live TCX/tracepoint/uprobe hook state, DLP redactions & ZFS spool quota
-axonwallctl harvester status
+eluvixctl harvester status
 
 # Synthesize safe test episodes (honeypot_rce_memfd | dns_c2_exfil | credential_stuffing_redacted | benign_k3s_egress)
-sudo axonwallctl harvester simulate honeypot_rce_memfd
-axonwallctl harvester episodes --limit=25 --tier=gold_malicious
+sudo eluvixctl harvester simulate honeypot_rce_memfd
+eluvixctl harvester episodes --limit=25 --tier=gold_malicious
 
 # Export Crypto-PAn anonymized Dual-Track .tar.zst (pass --raw for un-anonymized export)
-sudo axonwallctl harvester export ./axonwall-threat-corpus.tar.zst
+sudo eluvixctl harvester export ./axonwall-threat-corpus.tar.zst
 
 # Upload anonymized bundle to configured Vault / MinIO / S3 bucket via AWS SigV4
-sudo axonwallctl harvester ship`} />
+sudo eluvixctl harvester ship`} />
 
 <Callout type="warning" title="HTTP &amp; Unix Socket Endpoints">
-Next.js Console API routes under `/api/v1/security/threat-harvester/{status,episodes,export,ship}` proxy authenticated RBAC sessions to `axonwalld` endpoints `/v1/security/threat-harvester/*` (including admin-gated raw `application/zstd` binary streaming).
+Next.js Console API routes under `/api/v1/security/threat-harvester/{status,episodes,export,ship}` proxy authenticated RBAC sessions to `eluvixd` endpoints `/v1/security/threat-harvester/*` (including admin-gated raw `application/zstd` binary streaming).
 </Callout>
 
 <a id="edge-uki-sensor"></a>
@@ -144,7 +144,7 @@ Because Zero-Shell Hosted Edge UKIs run in bounded RAM without a data disk, `ebp
   --mode full-uki \\
   --with-plugin ebpf-threat-harvester`} />
 
-- **Opt-in build & manifest:** Merges `packaging/edge-uki/profiles/features/threat-harvester.config` (`CONFIG_NET_CLS_ACT=y`, `CONFIG_NET_SCHED=y`, `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT=y`, `CONFIG_BPF_JIT_ALWAYS_ON=y`, `CONFIG_DEBUG_INFO_BTF=y`), compiles `apps/axonwall-satellite` with `CGO_ENABLED=0` and `-tags threat_harvester`, and records `"ebpf-threat-harvester"` in `/etc/axonwall/uki-manifest.json`.
+- **Opt-in build & manifest:** Merges `packaging/edge-uki/profiles/features/threat-harvester.config` (`CONFIG_NET_CLS_ACT=y`, `CONFIG_NET_SCHED=y`, `CONFIG_BPF_SYSCALL=y`, `CONFIG_BPF_JIT=y`, `CONFIG_BPF_JIT_ALWAYS_ON=y`, `CONFIG_DEBUG_INFO_BTF=y`), compiles `apps/axonwall-satellite` with `CGO_ENABLED=0` and `-tags threat_harvester`, and records `"ebpf-threat-harvester"` in `/etc/eluvixos/uki-manifest.json`.
 - **Bounded drop-oldest RAM ring:** Buffers up to `4096` events (`maxBufferedEvents`) in memory and drops the oldest events under burst load or hub disconnect (`eventsDropped`). Zero JSONL or Parquet files are written on the UKI.
-- **mTLS sync & strict attribution:** The satellite advertises `"threat-harvester"` in `TELEMETRY_REPORT` capabilities, receives `SYNC_HARVESTER_CONFIG` from `axonwall-controller`, and streams `HARVESTER_EVENTS` batches over the `:2966` mTLS WebSocket (or mTLS-gated `POST /api/v1/fleet/harvester/ingest`, returning `401` without a valid fleet client cert). The controller enforces size/rate limits, ignores any spoofed `satelliteId` in the payload, and forwards events to `axonwalld` (`POST /v1/security/threat-harvester/ingest-satellite`) tagged with `satelliteId` and `site`.
+- **mTLS sync & strict attribution:** The satellite advertises `"threat-harvester"` in `TELEMETRY_REPORT` capabilities, receives `SYNC_HARVESTER_CONFIG` from `axonwall-controller`, and streams `HARVESTER_EVENTS` batches over the `:2966` mTLS WebSocket (or mTLS-gated `POST /api/v1/fleet/harvester/ingest`, returning `401` without a valid fleet client cert). The controller enforces size/rate limits, ignores any spoofed `satelliteId` in the payload, and forwards events to `eluvixd` (`POST /v1/security/threat-harvester/ingest-satellite`) tagged with `satelliteId` and `site`.
 - **Graceful degradation on slim UKIs:** `GET /api/v1/fleet/subordinate/diagnose` surfaces top-level `harvesterSupported` and `harvesterActive`. On slim UKIs, `harvesterSupported` is `false` while `nftActive`, `nftConfirmed`, and `healthy` remain `true`.

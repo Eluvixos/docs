@@ -1,22 +1,22 @@
-# Axonwall Docs
+# EluvixOS Docs
 
-The single source of Axonwall documentation.
+The single source of EluvixOS documentation.
 
 Guides live here as **MDX** — Markdown for the prose, MDX components
 (`Callout`, `CodeBlock`, ...) for the interactive pieces. This repo is the
 one content source; the two consumers render from it:
 
 - **axonwall.com** — the public site submodules this repo at `docs/` and
-  renders the guides into the existing site shell at `axonwall.com/docs`.
+  renders the guides into the existing site shell at `docs.eluvix.com`.
 - **docs.axonwall.com** — this repo's own GitHub Pages deploy (see
   `.github/workflows/deploy.yml`), a thin Next.js shell around the same
   MDX content.
 
 ## Canonical URL
 
-`axonwall.com/docs` stays the canonical home of the docs. Every page this
+`docs.eluvix.com` stays the canonical home of the docs. Every page this
 repo renders carries a `<link rel="canonical">` pointing at the
-corresponding `axonwall.com/docs` path (see `src/lib/canonical.ts`). There
+corresponding `docs.eluvix.com` path (see `src/lib/canonical.ts`). There
 is no hard redirect from docs.axonwall.com; that is a separate decision.
 
 ## Layout

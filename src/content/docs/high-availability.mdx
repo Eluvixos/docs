@@ -1,10 +1,10 @@
 # High Availability & Two-Host Cluster Setup
 
-Achieve 99.999% uptime with sub-second failover and zero connection drops (enable on demand on Lean Core nodes via the `enterprise-ngfw` Starter Pack or `axonwallctl plugin install high-availability` + `directory-ldap`). Axonwall pairs industry-standard `Keepalived` VRRPv2/v3 clustering with `conntrackd` FTFW kernel state replication, mutual-TLS signed configuration & SQLite WAL replication, Chrony NTP peering, OpenLDAP multi-provider `syncrepl`, incremental OpenZFS snapshot streaming, and automated 2-node K3s joining.
+Achieve 99.999% uptime with sub-second failover and zero connection drops (enable on demand on Lean Core nodes via the `enterprise-ngfw` Starter Pack or `eluvixctl plugin install high-availability` + `directory-ldap`). EluvixOS pairs industry-standard `Keepalived` VRRPv2/v3 clustering with `conntrackd` FTFW kernel state replication, mutual-TLS signed configuration & SQLite WAL replication, Chrony NTP peering, OpenLDAP multi-provider `syncrepl`, incremental OpenZFS snapshot streaming, and automated 2-node K3s joining.
 
 ## Cluster Architecture & Full-Stack Synchronization
 
-An Axonwall HA cluster consists of two appliances (`master` and `backup`) connected to shared upstream WAN and downstream LAN broadcast domains, plus a dedicated point-to-point synchronization link (recommended on `eth3`). Beyond floating VRRP virtual IPs and kernel TCP/UDP connection tracking, Axonwall synchronizes the entire appliance stack across the dedicated HA link:
+An EluvixOS HA cluster consists of two appliances (`master` and `backup`) connected to shared upstream WAN and downstream LAN broadcast domains, plus a dedicated point-to-point synchronization link (recommended on `eth3`). Beyond floating VRRP virtual IPs and kernel TCP/UDP connection tracking, EluvixOS synchronizes the entire appliance stack across the dedicated HA link:
 
 <CodeBlock
           title="High Availability Two-Host Full-Stack Topology"
@@ -46,7 +46,7 @@ An Axonwall HA cluster consists of two appliances (`master` and `backup`) connec
 | --- | --- | --- | --- |
 | Keepalived VRRP | IP Proto 112 | VRRP sync group (`VG1`) tracks WAN + LAN VIPs together | Promotes VIPs in &lt;1s and invokes `axonwall-ha-notify` via `/run/axonwall/ha.sock` |
 | conntrackd FTFW | UDP 3780 | Sequence-numbered Netfilter connection tracking delta stream | `conntrackd -c` commits external cache into kernel table |
-| Axonwall HA Engine | TCP 9876 (mTLS) | Signed desired-state (`/api/v1/sync/state`), SQLite (`/api/v1/sync/db`) & PKI (`/api/v1/sync/pki-enroll`) | Atomically promotes `state.json.ha-replica` & verified SQLite DBs, then starts `headscale` |
+| EluvixOS HA Engine | TCP 9876 (mTLS) | Signed desired-state (`/api/v1/sync/state`), SQLite (`/api/v1/sync/db`) & PKI (`/api/v1/sync/pki-enroll`) | Atomically promotes `state.json.ha-replica` & verified SQLite DBs, then starts `headscale` |
 | HA Cluster PKI | TCP 9876 (ECDSA P-256) | Automatic 10-year Root CA & node CSR enrollment (`/api/v1/sync/pki-enroll`) with SHA-256 fingerprint pinning | Backup installs the signed bundle and switches to mutual TLS (`mtls`) |
 | Chrony NTP Peer | UDP 123 | Symmetric `peer <peerIp> iburst` time discipline | Prevents OpenLDAP CSN & SQLite timestamp drift during WAN outage |
 | OpenLDAP Directory | TCP 636 (LDAPS) | `refreshAndPersist` multi-provider `syncrepl` (ServerID 1 & 2) | Seamless local LDAP/802.1X/VPN authentication on both nodes |
@@ -61,14 +61,14 @@ Fresh `axonwall` installations start with only `core-firewall` active. Enable `h
 <CodeBlock
   title="Enable HA on both nodes"
   language="bash"
-  code={`sudo axonwallctl plugin install high-availability && sudo axonwallctl plugin enable high-availability
-sudo axonwallctl plugin install directory-ldap && sudo axonwallctl plugin enable directory-ldap`} />
+  code={`sudo eluvixctl plugin install high-availability && sudo eluvixctl plugin enable high-availability
+sudo eluvixctl plugin install directory-ldap && sudo eluvixctl plugin enable directory-ldap`} />
 
 <a id="two-host-setup"></a>
 
 ## Step-by-Step Guide: Setting Up Two Hosts
 
-Follow this 8-step guide to deploy two Axonwall appliances—`axonwall-fw01` (Primary `MASTER`) and `axonwall-fw02` (Secondary `BACKUP`)—into a zero-drop active/passive cluster.
+Follow this 8-step guide to deploy two EluvixOS appliances—`axonwall-fw01` (Primary `MASTER`) and `axonwall-fw02` (Secondary `BACKUP`)—into a zero-drop active/passive cluster.
 
 ### Step 1: Plan Physical Cabling, Interface Names & IP Addressing
 
@@ -86,10 +86,10 @@ If either host runs inside a hypervisor, enable **MAC Spoofing / Promiscuous Mod
 
 ### Step 2: Configure Physical & Sync Interfaces on Both Hosts
 
-Each host retains its own physical interface IP addresses in `/etc/axonwall/interfaces.yaml`. By design, `syncSections.interfaces` defaults to `false` so Host 1 never overwrites Host 2's unique physical management IPs during state synchronization. Note that each interface entry requires both a logical `name` and a kernel `device`:
+Each host retains its own physical interface IP addresses in `/etc/eluvixos/interfaces.yaml`. By design, `syncSections.interfaces` defaults to `false` so Host 1 never overwrites Host 2's unique physical management IPs during state synchronization. Note that each interface entry requires both a logical `name` and a kernel `device`:
 
 <CodeBlock
-              title="Host 1 (axonwall-fw01): /etc/axonwall/interfaces.yaml"
+              title="Host 1 (axonwall-fw01): /etc/eluvixos/interfaces.yaml"
               language="yaml"
               code={`interfaces:
   - name: wan
@@ -122,7 +122,7 @@ Each host retains its own physical interface IP addresses in `/etc/axonwall/inte
             />
 
 <CodeBlock
-              title="Host 2 (axonwall-fw02): /etc/axonwall/interfaces.yaml"
+              title="Host 2 (axonwall-fw02): /etc/eluvixos/interfaces.yaml"
               language="yaml"
               code={`interfaces:
   - name: wan
@@ -158,10 +158,10 @@ Verify point-to-point reachability across `eth3` before enabling HA: run `ping -
 
 ### Step 3: Configure Host 1 (`axonwall-fw01`) as Primary MASTER
 
-Generate a shared secret on Host 1 (`openssl rand -hex 24`) for the initial PKI bootstrap and VRRP authentication, then populate `/etc/axonwall/ha.yaml` under the top-level `ha:` key on `axonwall-fw01` with `nodeRole: master` and priority `150`:
+Generate a shared secret on Host 1 (`openssl rand -hex 24`) for the initial PKI bootstrap and VRRP authentication, then populate `/etc/eluvixos/ha.yaml` under the top-level `ha:` key on `axonwall-fw01` with `nodeRole: master` and priority `150`:
 
 <CodeBlock
-            title="Host 1 (axonwall-fw01): /etc/axonwall/ha.yaml"
+            title="Host 1 (axonwall-fw01): /etc/eluvixos/ha.yaml"
             language="yaml"
             code={`ha:
   enabled: true
@@ -209,7 +209,7 @@ Generate a shared secret on Host 1 (`openssl rand -hex 24`) for the initial PKI 
     transport: mtls
     requireSignedPayloads: true
     databases:
-      - /var/lib/axonwall/headscale/db.sqlite
+      - /var/lib/eluvixos/headscale/db.sqlite
 
   syncSections:
     interfaces: false
@@ -225,10 +225,10 @@ Generate a shared secret on Host 1 (`openssl rand -hex 24`) for the initial PKI 
 
 ### Step 4: Configure Host 2 (`axonwall-fw02`) as Secondary BACKUP
 
-On `axonwall-fw02`, configure `/etc/axonwall/ha.yaml` with `nodeRole: backup`, a lower VRRP priority ( `100`), `peerAddress: 10.0.99.1` pointing back to Host 1, and the exact same `authPassword` / `authToken` and `vrrpInstances`:
+On `axonwall-fw02`, configure `/etc/eluvixos/ha.yaml` with `nodeRole: backup`, a lower VRRP priority ( `100`), `peerAddress: 10.0.99.1` pointing back to Host 1, and the exact same `authPassword` / `authToken` and `vrrpInstances`:
 
 <CodeBlock
-            title="Host 2 (axonwall-fw02): /etc/axonwall/ha.yaml"
+            title="Host 2 (axonwall-fw02): /etc/eluvixos/ha.yaml"
             language="yaml"
             code={`ha:
   enabled: true
@@ -276,7 +276,7 @@ On `axonwall-fw02`, configure `/etc/axonwall/ha.yaml` with `nodeRole: backup`, a
     transport: mtls
     requireSignedPayloads: true
     databases:
-      - /var/lib/axonwall/headscale/db.sqlite
+      - /var/lib/eluvixos/headscale/db.sqlite
 
   syncSections:
     interfaces: false
@@ -292,7 +292,7 @@ On `axonwall-fw02`, configure `/etc/axonwall/ha.yaml` with `nodeRole: backup`, a
 
 ### Step 5: Apply Configuration via Web Console, CLI, or Neovim Super Configurator
 
-You can configure and commit the HA configuration on both hosts using any of Axonwall's three management interfaces—they all read and write the exact same `/etc/axonwall/ha.yaml` state and trigger the privileged `axonwalld` compiler:
+You can configure and commit the HA configuration on both hosts using any of EluvixOS's three management interfaces—they all read and write the exact same `/etc/eluvixos/ha.yaml` state and trigger the privileged `eluvixd` compiler:
 
 ### 1. Web Console (/ha)
 
@@ -303,21 +303,21 @@ Navigate to `/ha` on Host 1 and Host 2, toggle **Failover Configuration**, enter
 Over SSH or serial console, launch the form-driven TUI directly onto the High Availability domain:
 
 ```bash
-axonwallctl config ha
+eluvixctl config ha
 ```
 
 Press `Ctrl+s` to validate & apply with 120s Commit-Confirm safety.
 
-### 3. axonwallctl CLI
+### 3. eluvixctl CLI
 
-Validate and apply `/etc/axonwall/*.yaml` on Host 1 first, then Host 2:
+Validate and apply `/etc/eluvixos/*.yaml` on Host 1 first, then Host 2:
 
 ```bash
-axonwallctl validate && axonwallctl apply --no-confirm && axonwallctl confirm
+eluvixctl validate && eluvixctl apply --no-confirm && eluvixctl confirm
 ```
 
 <Callout type="info" title="What Happens Automatically When You Apply HA">
-When `axonwalld` applies `ha.yaml`, it automatically compiles and reloads: - `/etc/keepalived/keepalived.conf` + `/usr/local/bin/axonwall-ha-notify` transition hook (delivering state transitions over `/run/axonwall/ha.sock`)
+When `eluvixd` applies `ha.yaml`, it automatically compiles and reloads: - `/etc/keepalived/keepalived.conf` + `/usr/local/bin/axonwall-ha-notify` transition hook (delivering state transitions over `/run/axonwall/ha.sock`)
 - `/etc/conntrackd/conntrackd.conf` (FTFW state replication over `eth3`)
 - `/etc/chrony/conf.d/axonwall-ha.conf` (symmetric NTP peering over `eth3`)
 - nftables rules permitting VRRP (`ip protocol 112`), conntrackd ( `udp dport 3780`), HA Sync (`tcp dport 9876` ), Chrony NTP (`udp dport 123`), and OpenLDAP `syncrepl` (`tcp dport 636`) strictly on `iifname "eth3"`
@@ -325,14 +325,14 @@ When `axonwalld` applies `ha.yaml`, it automatically compiles and reloads: - `/e
 
 ### Step 6: Verify Automatic HA PKI Enrollment, VIPs, conntrackd & State Sync
 
-Within 5–15 seconds of enabling HA on both hosts, Host 2 (`backup`) polls Host 1 (`master`) on `10.0.99.1:9876` using the shared `authToken`, submits a CSR to `/api/v1/sync/pki-enroll` to enroll in the cluster ECDSA P-256 Root CA (`/var/lib/axonwall/secrets/ha-pki/`), and upgrades the replication transport to mutual TLS (`mtls`) with ECDSA-signed payload verification. Run the following checks on both hosts to confirm healthy cluster convergence:
+Within 5–15 seconds of enabling HA on both hosts, Host 2 (`backup`) polls Host 1 (`master`) on `10.0.99.1:9876` using the shared `authToken`, submits a CSR to `/api/v1/sync/pki-enroll` to enroll in the cluster ECDSA P-256 Root CA (`/var/lib/eluvixos/secrets/ha-pki/`), and upgrades the replication transport to mutual TLS (`mtls`) with ECDSA-signed payload verification. Run the following checks on both hosts to confirm healthy cluster convergence:
 
 <CodeBlock
             title="Cluster Verification Checklist (Run on Host 1 & Host 2)"
             language="bash"
             code={`# 1. Verify live HA Sync Trust state, effective transport, and SHA-256 PKI fingerprints:
 sudo curl -s --unix-socket /run/axonwall/agent-api.sock \\
-  -H "X-Axonwall-Agent-Token: $(sudo cat /etc/axonwall/agent.token)" \\
+  -H "X-EluvixOS-Agent-Token: $(sudo cat /etc/eluvixos/agent.token)" \\
   http://localhost/v1/ha/sync-trust | jq .
 
 # 2. Confirm Host 1 (MASTER) holds the Floating WAN & LAN VIPs (198.51.100.1 & 10.0.10.1):
@@ -347,10 +347,10 @@ sudo conntrackd -s
 chronyc sources -v
 
 # 5. Query the Master HA Sync Server status endpoint directly over mTLS (port 9876):
-sudo curl -sk --cacert /var/lib/axonwall/secrets/ha-pki/ca.crt \\
-  --cert /var/lib/axonwall/secrets/ha-pki/node.crt \\
-  --key /var/lib/axonwall/secrets/ha-pki/node.key \\
-  -H "X-Axonwall-Sync-Token: replace-with-shared-secret" \\
+sudo curl -sk --cacert /var/lib/eluvixos/secrets/ha-pki/ca.crt \\
+  --cert /var/lib/eluvixos/secrets/ha-pki/node.crt \\
+  --key /var/lib/eluvixos/secrets/ha-pki/node.key \\
+  -H "X-EluvixOS-Sync-Token: replace-with-shared-secret" \\
   https://10.0.99.1:9876/api/v1/sync/status | jq .`}
           />
 
@@ -358,10 +358,10 @@ In the Web Console under `/ha`, check the **Sync Trust (live from this node's da
 
 ### Step 7: (Optional) Enable ZFS Snapshot Replication & 2-Node K3s + OpenEBS HA
 
-If your two hosts also run the optional **OpenZFS Storage** ( `/etc/axonwall/storage.yaml`) or **K3s Kubernetes** (`/etc/axonwall/k3s.yaml`) workloads, enable their HA peer integration so storage pools and container volumes fail over alongside the firewall:
+If your two hosts also run the optional **OpenZFS Storage** ( `/etc/eluvixos/storage.yaml`) or **K3s Kubernetes** (`/etc/eluvixos/k3s.yaml`) workloads, enable their HA peer integration so storage pools and container volumes fail over alongside the firewall:
 
 <CodeBlock
-              title="ZFS HA Replication (/etc/axonwall/storage.yaml)"
+              title="ZFS HA Replication (/etc/eluvixos/storage.yaml)"
               language="yaml"
               code={`nas:
   enabled: true
@@ -388,7 +388,7 @@ If your two hosts also run the optional **OpenZFS Storage** ( `/etc/axonwall/sto
             />
 
 <CodeBlock
-              title="2-Node K3s + OpenEBS HA (/etc/axonwall/k3s.yaml)"
+              title="2-Node K3s + OpenEBS HA (/etc/eluvixos/k3s.yaml)"
               language="yaml"
               code={`k3s:
   enabled: true
@@ -412,13 +412,13 @@ If your two hosts also run the optional **OpenZFS Storage** ( `/etc/axonwall/sto
             code={`# Rewrite ~/.kube/config server endpoint to the floating LAN VRRP VIP (e.g. https://10.0.10.1:6443)
 # so kubectl and helm survive control-plane node failover without reconnecting:
 axonwall-kubeconfig --vip
-# Or via axonwallctl:
-axonwallctl kubeconfig --vip`}
+# Or via eluvixctl:
+eluvixctl kubeconfig --vip`}
           />
 
 #### Non-Root HA Kubeconfig Synchronization
 
-Axonwall configures K3s with `write-kubeconfig-mode: "0640"` and `write-kubeconfig-group: "axonwall-api"` so administrative users can run `kubectl` and `helm` without `sudo`. Export a kubeconfig bound to your floating VRRP LAN VIP (`10.0.10.1`) from a remote workstation:
+EluvixOS configures K3s with `write-kubeconfig-mode: "0640"` and `write-kubeconfig-group: "axonwall-api"` so administrative users can run `kubectl` and `helm` without `sudo`. Export a kubeconfig bound to your floating VRRP LAN VIP (`10.0.10.1`) from a remote workstation:
 
 <CodeBlock
   title="Merge the HA kubeconfig into a remote workstation"
@@ -433,7 +433,7 @@ Optional Linux 6.9+ `enableUserNamespaces: true` (`UserNamespacesSupport=true`) 
 
 #### Operator-Managed Appliance CA Preservation
 
-If you install a corporate/operator-signed `/etc/axonwall/certs/ca.crt` + `hub.crt` (without placing `ca.key` on the box), `axonwall-rotate-hub-cert` automatically detects Operator-CA mode and refuses to overwrite your TLS chain during HA updates.
+If you install a corporate/operator-signed `/etc/eluvixos/certs/ca.crt` + `hub.crt` (without placing `ca.key` on the box), `axonwall-rotate-hub-cert` automatically detects Operator-CA mode and refuses to overwrite your TLS chain during HA updates.
 
 ### Step 8: Test Live Failover & Graceful Maintenance Mode
 
@@ -446,7 +446,7 @@ Before placing the cluster into production, validate both graceful maintenance d
 ping -i 0.2 1.1.1.1
 
 # TEST A — Graceful Maintenance / Planned Failover (on Host 1 / axonwall-fw01):
-# Set "maintenanceMode: true" under ha: in /etc/axonwall/ha.yaml and run "axonwallctl apply"
+# Set "maintenanceMode: true" under ha: in /etc/eluvixos/ha.yaml and run "eluvixctl apply"
 # (or click "Force Failover to Peer" -> "Save to ha.yaml" in the /ha Web Console).
 # Keepalived lowers effective priority and shifts VIPs + conntrack state to Host 2 with 0 packet loss.
 
@@ -466,7 +466,7 @@ sudo ip link set eth0 up`}
 
 ## Cluster PKI, Mutual TLS & Signed State Payloads
 
-Axonwall never transmits configuration state or SQLite WAL frames in cleartext once enrolled. The Go daemon ( `axonwalld`) maintains a dedicated ECDSA P-256 High Availability PKI hierarchy stored in `/var/lib/axonwall/secrets/ha-pki/`:
+EluvixOS never transmits configuration state or SQLite WAL frames in cleartext once enrolled. The Go daemon ( `eluvixd`) maintains a dedicated ECDSA P-256 High Availability PKI hierarchy stored in `/var/lib/eluvixos/secrets/ha-pki/`:
 
 ### Automated CSR Enrollment & Shared Identity
 
@@ -474,37 +474,37 @@ The Primary node generates a 10-year ECDSA P-256 Root CA (`ca.crt`) and node cer
 
 ### Ed25519 / ECDSA Payload Signing & Safe Cert Rotation
 
-Every `/api/v1/sync/state`, DHCP lease bundle, and `/api/v1/sync/db` response on `:9876` carries both an `X-Checksum-SHA256` digest and a detached Ed25519/ECDSA `X-Axonwall-Payload-Signature` header. When `requireSignedPayloads: true` is enabled, unsigned or tampered payloads are strictly rejected before touching disk. Administrators can rotate leaf hub/sync certificates without invalidating Operator-CA trust anchors using `sudo axonwall-rotate-hub-cert`.
+Every `/api/v1/sync/state`, DHCP lease bundle, and `/api/v1/sync/db` response on `:9876` carries both an `X-Checksum-SHA256` digest and a detached Ed25519/ECDSA `X-EluvixOS-Payload-Signature` header. When `requireSignedPayloads: true` is enabled, unsigned or tampered payloads are strictly rejected before touching disk. Administrators can rotate leaf hub/sync certificates without invalidating Operator-CA trust anchors using `sudo axonwall-rotate-hub-cert`.
 
 <a id="keepalived"></a>
 
 ## Keepalived VRRP v2/v3 Clustering
 
-Keepalived manages virtual IP address failover according to RFC 5798. Axonwall groups all configured VRRP instances into a unified `vrrp_sync_group VG1` so that if either the WAN uplink (`eth0`) or LAN trunk ( `eth1`) loses carrier, all virtual IPs fail over together—preventing asymmetric blackhole routing.
+Keepalived manages virtual IP address failover according to RFC 5798. EluvixOS groups all configured VRRP instances into a unified `vrrp_sync_group VG1` so that if either the WAN uplink (`eth0`) or LAN trunk ( `eth1`) loses carrier, all virtual IPs fail over together—preventing asymmetric blackhole routing.
 
 ### VRRP Failover Triggers
 
 - Loss of physical link carrier on WAN or LAN VRRP interfaces
-- Unresponsive `axonwalld` health probe (`chk_axonwalld`)
+- Unresponsive `eluvixd` health probe (`chk_eluvixd`)
 - Manual maintenance failover (`maintenanceMode: true` or Role switch in `/ha`)
 - Power loss or kernel watchdog reset on the active Master
 
 ### Transition Orchestration Hook
 
-On state change, Keepalived runs `conntrackd -c/-f/-t` and invokes `/usr/local/bin/axonwall-ha-notify`, which notifies `axonwalld` over the root-authenticated Unix socket `/run/axonwall/ha.sock` to promote verified state replicas, flip OpenZFS pool `readonly` flags, and start or stop `headscale` to prevent dual-active split-brain.
+On state change, Keepalived runs `conntrackd -c/-f/-t` and invokes `/usr/local/bin/axonwall-ha-notify`, which notifies `eluvixd` over the root-authenticated Unix socket `/run/axonwall/ha.sock` to promote verified state replicas, flip OpenZFS pool `readonly` flags, and start or stop `headscale` to prevent dual-active split-brain.
 
 <a id="conntrackd"></a>
 
 ## conntrackd Stateful Replication Engine
 
-Without state synchronization, a VRRP failover forces all active TCP connections to reset, cutting off active SSH sessions, dropping VoIP calls, and aborting file downloads. Axonwall integrates `conntrackd` to replicate the kernel Netfilter state table seamlessly across `eth3`.
+Without state synchronization, a VRRP failover forces all active TCP connections to reset, cutting off active SSH sessions, dropping VoIP calls, and aborting file downloads. EluvixOS integrates `conntrackd` to replicate the kernel Netfilter state table seamlessly across `eth3`.
 
 ### FTFW Protocol (Fault-Tolerant Framework)
 
 Unlike BSD `pfsync` which uses simple unacknowledged UDP broadcasts, the Netfilter FTFW protocol implements sequence-numbered state transactions, explicit sequence acknowledgment, and reliable retransmission of lost state deltas over either multicast (`225.0.0.50:3780`) or point-to-point unicast UDP.
 
 <CodeBlock
-            title="/etc/conntrackd/conntrackd.conf (Generated by axonwalld)"
+            title="/etc/conntrackd/conntrackd.conf (Generated by eluvixd)"
             language="text"
             code={`Sync {
     Mode FTFW {
@@ -552,23 +552,23 @@ General {
 
 ## SQLite WAL, Chrony NTP, OpenLDAP, ZFS & K3s Replication
 
-Axonwall extends High Availability beyond L3/L4 packet filtering so stateful control-plane services survive node failure without data loss or split-brain corruption:
+EluvixOS extends High Availability beyond L3/L4 packet filtering so stateful control-plane services survive node failure without data loss or split-brain corruption:
 
 ### SQLite Hot VACUUM INTO & State Replica Promotion
 
-The Primary node creates consistent lock-free hot snapshots via `VACUUM INTO` (and WAL checkpointing) of allowed databases under `/var/lib/axonwall/` (such as `/var/lib/axonwall/headscale/db.sqlite`) and streams them with SHA-256 and Ed25519/ECDSA signature verification every `syncIntervalSeconds` seconds. Before replacing a live file, the Backup node validates `PRAGMA integrity_check`, preserves service UID/GID ownership, and stages `state.json.ha-replica` for atomic promotion upon `MASTER` takeover.
+The Primary node creates consistent lock-free hot snapshots via `VACUUM INTO` (and WAL checkpointing) of allowed databases under `/var/lib/eluvixos/` (such as `/var/lib/eluvixos/headscale/db.sqlite`) and streams them with SHA-256 and Ed25519/ECDSA signature verification every `syncIntervalSeconds` seconds. Before replacing a live file, the Backup node validates `PRAGMA integrity_check`, preserves service UID/GID ownership, and stages `state.json.ha-replica` for atomic promotion upon `MASTER` takeover.
 
 ### Chrony Symmetric NTP & OpenLDAP N-Way syncrepl
 
-OpenLDAP N-Way Multi-Provider `syncrepl` over `ldaps://:636` relies on Change Sequence Numbers (CSNs) with microsecond timestamps. Axonwall automatically writes `/etc/chrony/conf.d/axonwall-ha.conf` with symmetric peering ( `peer  iburst`) on `eth3` so both nodes maintain sub-millisecond clock alignment even if upstream internet NTP servers are unreachable.
+OpenLDAP N-Way Multi-Provider `syncrepl` over `ldaps://:636` relies on Change Sequence Numbers (CSNs) with microsecond timestamps. EluvixOS automatically writes `/etc/chrony/conf.d/axonwall-ha.conf` with symmetric peering ( `peer  iburst`) on `eth3` so both nodes maintain sub-millisecond clock alignment even if upstream internet NTP servers are unreachable.
 
 ### Incremental OpenZFS Send/Recv
 
-Datasets and snapshot policies marked with `replicateToHaPeer: true` in `/etc/axonwall/storage.yaml` are snapshotted ( `@ha-sync-`) and streamed via `zfs send -w -I | zfs recv` over `/api/v1/sync/zfs` to the Backup node. On the Backup node, replicated pools stay `readonly=on` until Keepalived promotes the node to `MASTER`.
+Datasets and snapshot policies marked with `replicateToHaPeer: true` in `/etc/eluvixos/storage.yaml` are snapshotted ( `@ha-sync-`) and streamed via `zfs send -w -I | zfs recv` over `/api/v1/sync/zfs` to the Backup node. On the Backup node, replicated pools stay `readonly=on` until Keepalived promotes the node to `MASTER`.
 
 ### Embedded-etcd K3s HA Join & Mayastor Volumes
 
-When `autoJoinHaPeer: true` is set in `/etc/axonwall/k3s.yaml`, the Backup node securely fetches the K3s embedded-etcd join token from `/api/v1/sync/k3s-token` over mTLS, joins the cluster over the WireGuard Flannel mesh with `axonwall-replicated-ha` OpenEBS Mayastor NVMe-oF volumes, and exposes an HA-resilient kubeconfig via `axonwall-kubeconfig --vip` (`axonwallctl kubeconfig --vip`).
+When `autoJoinHaPeer: true` is set in `/etc/eluvixos/k3s.yaml`, the Backup node securely fetches the K3s embedded-etcd join token from `/api/v1/sync/k3s-token` over mTLS, joins the cluster over the WireGuard Flannel mesh with `axonwall-replicated-ha` OpenEBS Mayastor NVMe-oF volumes, and exposes an HA-resilient kubeconfig via `axonwall-kubeconfig --vip` (`eluvixctl kubeconfig --vip`).
 
 <a id="failover"></a>
 
@@ -576,26 +576,26 @@ When `autoJoinHaPeer: true` is set in `/etc/axonwall/k3s.yaml`, the Backup node 
 
 During an abrupt power failure on the Master appliance, the Backup node detects the missed VRRP advertisement within 1000ms, transitions to `MASTER`, and flushes the external state cache directly into the Linux Netfilter kernel table:
 
-| Protocol / Session Type | Behavior on Legacy BSD Firewalls | Behavior on Axonwall HA |
+| Protocol / Session Type | Behavior on Legacy BSD Firewalls | Behavior on EluvixOS HA |
 | --- | --- | --- |
 | Active TCP (SSH, HTTPS, Database) | Broken on packet drop / retransmission limit | Zero-drop; seamlessly continues without RST |
 | VoIP Calls (SIP Signaling / RTP Audio) | Audio drops; SIP session terminates | Sub-second jitter; call remains connected |
 | WireGuard Site-to-Site Tunnels | Requires 30s re-handshake | Instantaneous handover; zero packet drop |
 
 The VoIP row above is about SIP/RTP **traffic** continuity through
-failover. Axonwall does not ship a VOIP/PBX plugin or chart; telephony
+failover. EluvixOS does not ship a VOIP/PBX plugin or chart; telephony
 itself is handled separately and is not part of the identity/DNS/mail
 capability program.
 
 <Callout type="tip" title="Sysctl Performance Tuning">
-Axonwall automatically tunes `net.netfilter.nf_conntrack_tcp_timeout_established = 86400` and expands `nf_conntrack_max = 2097152` to handle enterprise connection tables up to 2 million concurrent flows without memory thrashing. For full topology blueprints pairing dual HA masters with bare-metal Edge UKIs (`edge-01/02`), a dedicated Vault, and multi-rack K3s storage, see [Production Data Center HA Architecture](https://axonwall.com/docs/deployment-guides/production-datacenter).
+EluvixOS automatically tunes `net.netfilter.nf_conntrack_tcp_timeout_established = 86400` and expands `nf_conntrack_max = 2097152` to handle enterprise connection tables up to 2 million concurrent flows without memory thrashing. For full topology blueprints pairing dual HA masters with bare-metal Edge UKIs (`edge-01/02`), a dedicated Vault, and multi-rack K3s storage, see [Production Data Center HA Architecture](https://docs.eluvix.com/deployment-guides/production-datacenter).
 </Callout>
 
 ## Operational Note (v0.16.2+): Mesh WAN Invites & Central Analytics Offload
 
 ### Headscale WAN Invites (`vpn.yaml`)
 
-`headscale.wanInvite` replicates cleanly across HA nodes alongside HAProxy configuration (`/etc/haproxy/haproxy.cfg`) and managed TLS certificates. Because dynamic `headscale_wan_window_ports` elements follow the active invite store, sync or copy `/var/lib/axonwall/headscale-invites.json` if issuing WAN invite tokens prior to failover. For full multi-site Tailscale subnet-router setup on top of HA Headscale, see [Multi-DC Headscale Mesh VPN & HA Coordination](/docs/headscale-mesh-vpn).
+`headscale.wanInvite` replicates cleanly across HA nodes alongside HAProxy configuration (`/etc/haproxy/haproxy.cfg`) and managed TLS certificates. Because dynamic `headscale_wan_window_ports` elements follow the active invite store, sync or copy `/var/lib/eluvixos/headscale-invites.json` if issuing WAN invite tokens prior to failover. For full multi-site Tailscale subnet-router setup on top of HA Headscale, see [Multi-DC Headscale Mesh VPN & HA Coordination](/docs/headscale-mesh-vpn).
 
 ### Mutual-TLS HA Sync & Fail-Closed Security
 
@@ -611,7 +611,7 @@ Assign distinct `observability.offload.nodeId` / `netflow.nodeId` identifiers pe
 
 ## N-Peer HA Config Master Synchronization & Sync Scope Matrix
 
-Beyond classic 2-node active/passive HA pairs, Axonwall supports **N HA Config Masters** (for example `klaxon`, `saxon`, and remote-site Full Axon masters) using a **single-writer / live-apply** replication model:
+Beyond classic 2-node active/passive HA pairs, EluvixOS supports **N HA Config Masters** (for example `klaxon`, `saxon`, and remote-site Full Axon masters) using a **single-writer / live-apply** replication model:
 
 1. **Single Authoritative Writer**: Backups probe all candidates listed in `ha.sqliteSync.peerAddress` and `ha.sqliteSync.peers[]` and automatically pull from whichever peer currently advertises `nodeRole: "master"`.
 2. **Live-Apply Cluster State & Plugin Sync**: When `ha.sqliteSync.liveApply: true` (default) and `ha.sqliteSync.syncPlugins: true` (default), standby masters apply verified cluster-scoped configuration and cluster-scoped plugin enablement (`/api/v1/sync/plugins`) live rather than waiting for failover—while always keeping their local `ha.role: "backup"` so they never steal VRRP VIPs prematurely.
@@ -632,7 +632,7 @@ Beyond classic 2-node active/passive HA pairs, Axonwall supports **N HA Config M
 Suppose you operate multiple HA Config Masters across sites (`kaus`, `oltorf`, `checkpoint1`), and want `148.135.193.200/32` to float seamlessly among all HA Config Masters located at **kaus** while still keeping cluster rules, aliases, Headscale, and plugins synced to every master:
 
 <CodeBlock
-  title="/etc/axonwall/ha.yaml (kaus HA Config Master)"
+  title="/etc/eluvixos/ha.yaml (kaus HA Config Master)"
   language="yaml"
   code={`ha:
   enabled: true
@@ -670,4 +670,4 @@ Suppose you operate multiple HA Config Masters across sites (`kaus`, `oltorf`, `
 />
 
 - On `klaxon` and `saxon` (`ha.site: kaus`), Keepalived compiles and binds `148.135.193.200/32` on `VI_KAUS_PUB` so ownership transfers transparently on failover or priority change.
-- On `oltorf-master` (`ha.site: oltorf`) or any node without `ha.site: kaus`, `mergeClusterState` receives `VI_KAUS_PUB` in synced config (ready for inspection), while both `@axonwall/lib` and `axonwalld` **fail closed** and omit `VI_KAUS_PUB` from `keepalived.conf` so off-site hosts never announce `kaus`'s VIP.
+- On `oltorf-master` (`ha.site: oltorf`) or any node without `ha.site: kaus`, `mergeClusterState` receives `VI_KAUS_PUB` in synced config (ready for inspection), while both `@eluvixos/lib` and `eluvixd` **fail closed** and omit `VI_KAUS_PUB` from `keepalived.conf` so off-site hosts never announce `kaus`'s VIP.

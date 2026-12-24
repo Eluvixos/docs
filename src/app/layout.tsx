@@ -3,9 +3,9 @@ import './globals.css';
 import { DocsSidebar } from '@/components/DocsSidebar';
 
 export const metadata: Metadata = {
-  title: 'Axonwall Documentation',
+  title: 'EluvixOS Documentation',
   description:
-    'The single source of Axonwall documentation. Guides migrate here from axonwall.com and the axonwall monorepo.',
+    'The single source of EluvixOS documentation. Guides migrate here from axonwall.com and the axonwall monorepo.',
   metadataBase: new URL('https://docs.axonwall.com'),
 };
 
@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="sticky top-0 h-screen overflow-y-auto py-8 pr-6">
               <div className="mb-6 px-2">
                 <a href="/" className="text-lg font-bold tracking-tight text-zinc-100">
-                  Axonwall
+                  EluvixOS
                 </a>{' '}
                 <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-emerald-300">
                   Docs

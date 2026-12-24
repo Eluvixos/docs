@@ -1,12 +1,12 @@
 # Vigilant Octo Waffle (VOW) DevSecOps & GitOps Platform
 
-Transform your Axonwall K3s cluster into a turnkey Zero-Trust GitOps factory. Enabling the `vigilant-octo-waffle` plugin (`sudo axonwallctl plugin enable vigilant-octo-waffle`) reconciles the `vow:` specification inside `/etc/axonwall/k3s.yaml`—provisioning Argo CD or Flux, Gitea, Tekton, Vault, Wazuh, Cilium, Tetragon, Unbound split-horizon DNS records, and zero-touch OpenLDAP RBAC directly onto your appliance.
+Transform your EluvixOS K3s cluster into a turnkey Zero-Trust GitOps factory. Enabling the `vigilant-octo-waffle` plugin (`sudo eluvixctl plugin enable vigilant-octo-waffle`) reconciles the `vow:` specification inside `/etc/eluvixos/k3s.yaml`—provisioning Argo CD or Flux, Gitea, Tekton, Vault, Wazuh, Cilium, Tetragon, Unbound split-horizon DNS records, and zero-touch OpenLDAP RBAC directly onto your appliance.
 
 <a id="vow-stack"></a>
 
-## 1. Vigilant Octo Waffle (`vow:` in `/etc/axonwall/k3s.yaml`)
+## 1. Vigilant Octo Waffle (`vow:` in `/etc/eluvixos/k3s.yaml`)
 
-When `vow.enabled: true` is declared in `/etc/axonwall/k3s.yaml`, `axonwalld` verifies that `core-k3s` is active, syncs wildcard/app records into Unbound (`syncUnboundDns: true`), mints internal TLS certificates (`localTlsMkcert: true`), and reconciles the GitOps CD runner (`argocd`, `flux`, or `both`):
+When `vow.enabled: true` is declared in `/etc/eluvixos/k3s.yaml`, `eluvixd` verifies that `core-k3s` is active, syncs wildcard/app records into Unbound (`syncUnboundDns: true`), mints internal TLS certificates (`localTlsMkcert: true`), and reconciles the GitOps CD runner (`argocd`, `flux`, or `both`):
 
 ### Argo CD / Flux + Gitea + Tekton
 
@@ -20,7 +20,7 @@ Zero-touch `ldapAuth` auto-provisions the `svc-vow` bind account and `vow-admin`
 
 eBPF L7 service-mesh microsegmentation (Cilium), runtime process enforcement (Tetragon), and stateful Wazuh XDR/SIEM backed by `axonwall-zfs-local` or `axonwall-replicated-ha` volumes.
 
-<CodeBlock title="/etc/axonwall/k3s.yaml — VowConfigSchema (vow:)" language="yaml" code={`vow:
+<CodeBlock title="/etc/eluvixos/k3s.yaml — VowConfigSchema (vow:)" language="yaml" code={`vow:
   enabled: true
   cdRunner: argocd               # 'argocd' | 'flux' | 'both'
   domain: vow.axonwall.local
@@ -49,14 +49,14 @@ eBPF L7 service-mesh microsegmentation (Cilium), runtime process enforcement (Te
     readonlyGroup: vow-readonly`} />
 
 <Callout type="tip" title="Manage via Web Console or Neovim Super Configurator">
-Edit VOW presets, storage classes, and OpenLDAP group bindings in the Web Console or via `axonwall-config k3s` (editing `/etc/axonwall/k3s.yaml`).
+Edit VOW presets, storage classes, and OpenLDAP group bindings in the Web Console or via `axonwall-config k3s` (editing `/etc/eluvixos/k3s.yaml`).
 </Callout>
 
 <a id="vigilante-soc"></a>
 
 ## 2. Companion Role: Vigilante Autonomous SOC (`core-vigilante`)
 
-Paired with K3s and VOW, Axonwall's `core-vigilante` Core Role (`/etc/axonwall/vigilante.yaml`) provides autonomous SOC & SOAR operations across BattleStation triage, Attack Graph correlation, Cyber Deception honeynets, Forensics evidence chains, and Purple Team MITRE ATT&CK validation:
+Paired with K3s and VOW, EluvixOS's `core-vigilante` Core Role (`/etc/eluvixos/vigilante.yaml`) provides autonomous SOC & SOAR operations across BattleStation triage, Attack Graph correlation, Cyber Deception honeynets, Forensics evidence chains, and Purple Team MITRE ATT&CK validation:
 
 **BattleStation & Attack Graph**
 
@@ -67,5 +67,5 @@ Real-time lateral-movement blast-radius visualization correlating Suricata alert
 Deploy high-interaction decoy services, capture volatile memory/pcap evidence chains, and execute automated SOAR containment playbooks.
 
 <Callout type="info" title="Full Vigilante Cyber Operations Documentation">
-Explore the complete architecture, `/etc/axonwall/vigilante.yaml` schema, and SOAR runbooks in [/docs/vigilante-cyber-ops](/docs/vigilante-cyber-ops).
+Explore the complete architecture, `/etc/eluvixos/vigilante.yaml` schema, and SOAR runbooks in [/docs/vigilante-cyber-ops](/docs/vigilante-cyber-ops).
 </Callout>

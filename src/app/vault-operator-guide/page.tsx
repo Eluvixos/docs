@@ -3,7 +3,7 @@ import { canonicalDocsUrl } from '@/lib/canonical';
 import Guide from '@/content/docs/vault-operator-guide.mdx';
 
 export const metadata: Metadata = {
-  title: 'Axonwall Vault Edition — Operator Guide | Axonwall Documentation',
+  title: 'EluvixOS Vault Edition — Operator Guide | EluvixOS Documentation',
   description:
     'Operator guide for the Vault Edition immutable backup appliance: credentials, Kopia and restic setup, retention changes, restore drills, and the caveats that define what the vault does not protect against.',
   alternates: { canonical: canonicalDocsUrl('/vault-operator-guide') },

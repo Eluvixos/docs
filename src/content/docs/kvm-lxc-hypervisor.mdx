@@ -1,12 +1,12 @@
-# Axonwall Hypervisor: KVM/QEMU VMs, LXC & Hosted Edge UKI
+# EluvixOS Hypervisor: KVM/QEMU VMs, LXC & Hosted Edge UKI
 
-Enabling the `core-virt` Core Role transforms any Axonwall appliance into a converged Type-1 KVM/QEMU and LXC virtualization platform backed directly by OpenZFS storage and stateful `nftables` microsegmentation. Every VM, system container, PCIe passthrough binding, VXLAN overlay fabric, Hosted Edge NGFW micro-VM, and backup schedule is declared in `/etc/axonwall/virt.yaml` and reconciled atomically by `axonwalld`.
+Enabling the `core-virt` Core Role transforms any EluvixOS appliance into a converged Type-1 KVM/QEMU and LXC virtualization platform backed directly by OpenZFS storage and stateful `nftables` microsegmentation. Every VM, system container, PCIe passthrough binding, VXLAN overlay fabric, Hosted Edge NGFW micro-VM, and backup schedule is declared in `/etc/eluvixos/virt.yaml` and reconciled atomically by `eluvixd`.
 
 <a id="kvm-vms"></a>
 
 ## 1. Type-1 KVM/QEMU Virtual Machines
 
-The `VirtManager` engine (`engine/virt.go`) compiles each `VirtualMachineSchema` entry (`vmid` `100–99999`) into deterministic QEMU hardware topologies without heavy middleware daemons, persisting runtime specs at `/var/lib/axonwall/virt-specs.json` and guarding concurrent lifecycle transitions with Proxmox-style asynchronous `UPID` task tracking (`/var/log/axonwall/tasks`).
+The `VirtManager` engine (`engine/virt.go`) compiles each `VirtualMachineSchema` entry (`vmid` `100–99999`) into deterministic QEMU hardware topologies without heavy middleware daemons, persisting runtime specs at `/var/lib/eluvixos/virt-specs.json` and guarding concurrent lifecycle transitions with Proxmox-style asynchronous `UPID` task tracking (`/var/log/axonwall/tasks`).
 
 **OVMF UEFI, Secure Boot & TPM 2.0**
 
@@ -28,7 +28,7 @@ Zero external TCP VNC ports are ever opened on the host. Instead, QEMU binds loc
 
 ## Enterprise Proxmox & Libvirt Parity: VirtioFS, Clones, Live Migration & XML
 
-Axonwall matches and surpasses dedicated Type-1 hypervisors by integrating zero-copy OpenZFS primitives, vhost-user shared memory filesystems, canonical Libvirt XML compilation, and per-VNIC stateful Netfilter microsegmentation:
+EluvixOS matches and surpasses dedicated Type-1 hypervisors by integrating zero-copy OpenZFS primitives, vhost-user shared memory filesystems, canonical Libvirt XML compilation, and per-VNIC stateful Netfilter microsegmentation:
 
 ### VirtioFS Host ZFS Shares
 
@@ -40,11 +40,11 @@ Pin vCPU threads to physical cores (`cpuAffinity`), expose guest NUMA topologies
 
 ### Zero-Copy ZFS Linked Clones
 
-Clone any VM template in milliseconds via `zfs snapshot` + `zfs clone` (`axonwallctl virt clone`), consuming zero additional ZFS blocks until copy-on-write divergence.
+Clone any VM template in milliseconds via `zfs snapshot` + `zfs clone` (`eluvixctl virt clone`), consuming zero additional ZFS blocks until copy-on-write divergence.
 
 ### QMP + ZFS Live Migration
 
-Migrate running VMs across clustered Axonwall nodes (`axonwallctl virt migrate`) combining incremental ZFS ZVOL streaming with QEMU QMP RAM dirty-page convergence.
+Migrate running VMs across clustered EluvixOS nodes (`eluvixctl virt migrate`) combining incremental ZFS ZVOL streaming with QEMU QMP RAM dirty-page convergence.
 
 ### Per-VM nftables Security Groups
 
@@ -52,13 +52,13 @@ Attach reusable `vmSecurityGroups[]` directly to each VM NIC (`tap<vmid>i<idx>`)
 
 ### Libvirt Domain XML Compiler
 
-Export or inspect canonical `<domain type='kvm'>` Libvirt XML (`axonwallctl virt xml <vmid>` / `axonwall://virt/libvirt-domains`) for full `virsh` ecosystem compatibility.
+Export or inspect canonical `<domain type='kvm'>` Libvirt XML (`eluvixctl virt xml <vmid>` / `axonwall://virt/libvirt-domains`) for full `virsh` ecosystem compatibility.
 
 <a id="lxc-containers"></a>
 
 ## 2. Lightweight LXC System Containers
 
-For near-zero overhead Linux system services that share the hardened Axonwall kernel while retaining full `systemd` / OpenRC init userlands, `LxcContainerSchema` provisions isolated containers (`ctid` `100–99999`) directly onto native OpenZFS filesystem datasets. The optional `lxc` extension plugin backs `lxcbr0` (`10.0.3.1/24`) with Kea DHCPv4 and Unbound DNS while masking `lxc-net.service` (`USE_LXC_BRIDGE="false"` in `/etc/default/lxc-net`) across daemon startup, `postinst`, ISO hooks, and ZBM upgrades so `lxc.service`'s `Wants=lxc-net.service` never launches a conflicting `dnsmasq` on UDP/67 (DHCP) or UDP/53 (DNS):
+For near-zero overhead Linux system services that share the hardened EluvixOS kernel while retaining full `systemd` / OpenRC init userlands, `LxcContainerSchema` provisions isolated containers (`ctid` `100–99999`) directly onto native OpenZFS filesystem datasets. The optional `lxc` extension plugin backs `lxcbr0` (`10.0.3.1/24`) with Kea DHCPv4 and Unbound DNS while masking `lxc-net.service` (`USE_LXC_BRIDGE="false"` in `/etc/default/lxc-net`) across daemon startup, `postinst`, ISO hooks, and ZBM upgrades so `lxc.service`'s `Wants=lxc-net.service` never launches a conflicting `dnsmasq` on UDP/67 (DHCP) or UDP/53 (DNS):
 
 | Schema Field | Default | Isolation & Storage Behavior |
 | --- | --- | --- |
@@ -83,13 +83,13 @@ Setting `sriovNumVfs` on Intel X710/E810 or Mellanox ConnectX physical functions
 
 ### VXLAN EVPN/SDN Overlay
 
-`VxlanZoneSchema` stretches isolated Layer-2 segments across HA or branch Axonwall nodes using 24-bit VNIs (`1–16777215`) over UDP `4789` (unicast `peers` or multicast) with automatic `1450` MTU clamping.
+`VxlanZoneSchema` stretches isolated Layer-2 segments across HA or branch EluvixOS nodes using 24-bit VNIs (`1–16777215`) over UDP `4789` (unicast `peers` or multicast) with automatic `1450` MTU clamping.
 
 <a id="hosted-edge"></a>
 
 ## 4. Hosted Virtual Edge NGFW UKI (`hostedEdge`)
 
-For maximum perimeter isolation on a single physical box, `/etc/axonwall/virt.yaml` includes the `hostedEdge` stanza (`HostedEdgeConfigSchema`). When enabled, the host places its physical WAN interface into `wan-delegated` mode (an isolated `br-wan` bridge, `macvtap-passthru`, or direct `vfio` PCI passthrough with zero host IPv4/IPv6 addresses) and boots the [Super-Slim Edge NGFW UEFI UKI](/docs/edge-uki-ngfw) (`axonwall-satellite` as pure-Go PID 1 with `CONFIG_MODULES=n` and zero shells) inside a diskless RAM-only front-door micro-VM.
+For maximum perimeter isolation on a single physical box, `/etc/eluvixos/virt.yaml` includes the `hostedEdge` stanza (`HostedEdgeConfigSchema`). When enabled, the host places its physical WAN interface into `wan-delegated` mode (an isolated `br-wan` bridge, `macvtap-passthru`, or direct `vfio` PCI passthrough with zero host IPv4/IPv6 addresses) and boots the [Super-Slim Edge NGFW UEFI UKI](/docs/edge-uki-ngfw) (`axonwall-satellite` as pure-Go PID 1 with `CONFIG_MODULES=n` and zero shells) inside a diskless RAM-only front-door micro-VM.
 
 <Callout type="info" title="Dual A/B UKI Slots & Delegated-WAN Blast Containment">
 Untrusted internet frames terminate inside the stateless 256 MiB micro-VM before ever reaching the host Linux network stack. Upgrades toggle cleanly between `ukiSlot: "A"` and `ukiSlot: "B"` with hardware `i6300esb` watchdog auto-reset and optional Active-Standby Edge HA over transit VLANs `4000`/`4001`.
@@ -99,7 +99,7 @@ Untrusted internet frames terminate inside the stateless 256 MiB micro-VM before
 
 ## 5. Deduplicated Backups & Appliance Cloud-Init Export
 
-Axonwall pairs scheduled workload disaster recovery (`WorkloadBackupJobSchema`) with full-appliance `#cloud-config` Golden Image cloning:
+EluvixOS pairs scheduled workload disaster recovery (`WorkloadBackupJobSchema`) with full-appliance `#cloud-config` Golden Image cloning:
 
 **ZFS, S3 & Proxmox Backup Server (PBS)**
 
@@ -107,9 +107,9 @@ Schedule cron jobs targeting `all` or `selected` VMIDs/CTIDs with QEMU Guest Age
 
 **Full-Appliance Cloud-Init Import & Export**
 
-`axonwallctl cloudinit export` serializes the running appliance's entire `DesiredState` (including VMs, containers, ZFS topology, and OS users) into a portable `#cloud-config` seed or bootable ISO9660 NoCloud `cidata.iso`—redacting passwords, WireGuard keys, and tokens by default (`--redact`) or stripping MAC/disk serials via `--template`.
+`eluvixctl cloudinit export` serializes the running appliance's entire `DesiredState` (including VMs, containers, ZFS topology, and OS users) into a portable `#cloud-config` seed or bootable ISO9660 NoCloud `cidata.iso`—redacting passwords, WireGuard keys, and tokens by default (`--redact`) or stripping MAC/disk serials via `--template`.
 
-<CodeBlock title="/etc/axonwall/virt.yaml" language="yaml" code={`virt:
+<CodeBlock title="/etc/eluvixos/virt.yaml" language="yaml" code={`virt:
   enabled: true
   defaultPool: "tank"
   isoPool: "tank"
@@ -231,17 +231,17 @@ hostedEdge:
     hostAddress: "10.0.0.2/24"
     ipv6Mode: "delegated"`} />
 
-<CodeBlock title="CLI, Cloud-Init Seed ISO Generation & Operator TUI Commands" language="bash" code={`# Validate, diff, and apply /etc/axonwall/virt.yaml changes
-axonwallctl validate
-axonwallctl diff
-axonwallctl apply
+<CodeBlock title="CLI, Cloud-Init Seed ISO Generation & Operator TUI Commands" language="bash" code={`# Validate, diff, and apply /etc/eluvixos/virt.yaml changes
+eluvixctl validate
+eluvixctl diff
+eluvixctl apply
 
 # Export the running appliance (with secrets redacted & hardware-agnostic template mode)
 # to both #cloud-config YAML and a bootable NoCloud cidata.iso seed image
-axonwallctl cloudinit export --template -o seed.yaml --iso cidata.iso
+eluvixctl cloudinit export --template -o seed.yaml --iso cidata.iso
 
-# Reconcile an inbound #cloud-config user-data seed into /etc/axonwall/conf.d/99-cloudinit.yaml
-axonwallctl cloudinit /etc/axonwall/cloud-config.yaml
+# Reconcile an inbound #cloud-config user-data seed into /etc/eluvixos/conf.d/99-cloudinit.yaml
+eluvixctl cloudinit /etc/eluvixos/cloud-config.yaml
 
 # Open the interactive TUI directly on Tab [7] (Compute & SOC) or edit virt.yaml in Neovim
 axonwall-tui
@@ -255,7 +255,7 @@ axonwall-config virt`} />
 
 Enabling `core-virt` on a **Full Axon** host turns the bare-metal OS into a turnkey Type-1 KVM/QEMU + LXC hypervisor designed to replace Proxmox VE cleanly on firewall, compute, and converged lab/production servers:
 
-| Capability | Proxmox VE Equivalent | Axonwall Bare-Metal Parity |
+| Capability | Proxmox VE Equivalent | EluvixOS Bare-Metal Parity |
 | :--- | :--- | :--- |
 | Type-1 KVM + LXC Storage | ZFS ZVOLs & LXC datasets (`local-zfs`) | Native OpenZFS ZVOLs/datasets with `lz4`/`zstd`, IOPS QoS, and zero-copy clones |
 | VM High Availability Auto-Restart | `ha-manager` crash restart | Built-in `haRestartPolicy` (`none`, `on-failure`, `always`) with sliding-window crash backoff (`haMaxRestarts`) and intentional-stop tracking |
@@ -267,10 +267,10 @@ Enabling `core-virt` on a **Full Axon** host turns the bare-metal OS into a turn
 
 ### Migrating Existing Proxmox VMs (`qm.conf` + Disk Import)
 
-1. Open **Compute -> Virtual Machines -> Import Proxmox VM** (or `POST /v1/virt/import/proxmox` on `axonwalld`).
-2. Paste `/etc/pve/qemu-server/<vmid>.conf`. Axonwall's parser (`ParseProxmoxQmConf`) maps CPU sockets/cores, memory, OVMF vs SeaBIOS, `agent: 1`, `onboot: 1`, VirtIO/e1000 NICs (bridges, MACs, 802.1Q VLAN tags), and SCSI/VirtIO/SATA disks while ignoring optical CD-ROM entries and Proxmox snapshot stanzas.
+1. Open **Compute -> Virtual Machines -> Import Proxmox VM** (or `POST /v1/virt/import/proxmox` on `eluvixd`).
+2. Paste `/etc/pve/qemu-server/<vmid>.conf`. EluvixOS's parser (`ParseProxmoxQmConf`) maps CPU sockets/cores, memory, OVMF vs SeaBIOS, `agent: 1`, `onboot: 1`, VirtIO/e1000 NICs (bridges, MACs, 802.1Q VLAN tags), and SCSI/VirtIO/SATA disks while ignoring optical CD-ROM entries and Proxmox snapshot stanzas.
 3. Run **Dry-Run Preview** to inspect the compiled `CompiledVmSpec` before creating datasets.
-4. Provide an optional source disk path under `/mnt/`, `/var/lib/axonwall/backups/`, or `/var/lib/axonwall/isos/` (`.qcow2`, `.raw`, `.vmdk`, `.vma`, or `.vma.zst`); `axonwalld` converts/streams directly into `<pool>/vm-<vmid>-disk-0` without shell interpolation and registers the VM.
+4. Provide an optional source disk path under `/mnt/`, `/var/lib/eluvixos/backups/`, or `/var/lib/eluvixos/isos/` (`.qcow2`, `.raw`, `.vmdk`, `.vma`, or `.vma.zst`); `eluvixd` converts/streams directly into `<pool>/vm-<vmid>-disk-0` without shell interpolation and registers the VM.
 
 <Callout type="tip" title="Manage via Web Console, Neovim TUI, or SSH Operator Console">
 Inspect live VM/LXC CPU & memory telemetry, launch HTML5 noVNC consoles, configure SR-IOV/VFIO bindings, and trigger on-demand ZFS/PBS backups from the Web Console under `/compute/vms` and `/compute/containers`, or from Tab `[7] Compute & SOC` in `axonwall-tui`.
@@ -280,10 +280,10 @@ Inspect live VM/LXC CPU & memory telemetry, launch HTML5 noVNC consoles, configu
 
 ## Unprivileged LXC \`BPF_TOKEN\` Delegation (\`CLONE_NEWUSER\`) & MCP Hypervisor Control
 
-When an unprivileged LXC container (`unprivileged: true` with `lxc.idmap = u 0 100000 65536`) enables `bpfToken.enabled: true` in `/etc/axonwall/virt.yaml`, Axonwall's LXC compiler automatically injects a dedicated Linux 6.9+ delegated `bpffs` mount and `LIBBPF_BPF_TOKEN_PATH=/sys/fs/bpf` while rejecting any Ring-0 tracing/kernel-memory program types (`kprobe`, `tracepoint`, `lsm`) both at schema compile time and in Ring-0 via BPF-LSM:
+When an unprivileged LXC container (`unprivileged: true` with `lxc.idmap = u 0 100000 65536`) enables `bpfToken.enabled: true` in `/etc/eluvixos/virt.yaml`, EluvixOS's LXC compiler automatically injects a dedicated Linux 6.9+ delegated `bpffs` mount and `LIBBPF_BPF_TOKEN_PATH=/sys/fs/bpf` while rejecting any Ring-0 tracing/kernel-memory program types (`kprobe`, `tracepoint`, `lsm`) both at schema compile time and in Ring-0 via BPF-LSM:
 
 <CodeBlock title="Compiled /var/lib/lxc/201/config Excerpt (networking-safe BPF_TOKEN)" language="ini" code={`# Linux 6.9+ Unprivileged UserNS BPF_TOKEN Delegation (Ring-0 kprobe/lsm blocked)
 lxc.mount.entry = bpffs sys/fs/bpf bpf rw,nosuid,nodev,noexec,relatime,create=dir,delegate_cmds=prog_load:map_create:map_lookup_elem:map_update_elem:map_delete_elem:link_create,delegate_progs=socket_filter:sched_cls:sched_act:xdp:cgroup_skb:sk_skb:sk_msg:sock_ops,delegate_maps=hash:array:percpu_hash:percpu_array:lru_hash:lru_percpu_hash:ringbuf:lpm_trie,delegate_attachs=xdp:cgroup_inet_ingress:cgroup_inet_egress:sk_skb_stream_parser:sk_skb_stream_verdict 0 0
 lxc.environment = LIBBPF_BPF_TOKEN_PATH=/sys/fs/bpf`} />
 
-All KVM/LXC hypervisor telemetry (`axonwall://virt/workloads`, `mcp_inspect_virt_workloads`), lifecycle operations (`mcp_control_virt_workload`), and declarative LXC token bindings (`mcp_configure_lxc_bpf_token`) are exposed via the Axonwall MCP server under `mcp:virt:read` and `mcp:virt:manage`.
+All KVM/LXC hypervisor telemetry (`axonwall://virt/workloads`, `mcp_inspect_virt_workloads`), lifecycle operations (`mcp_control_virt_workload`), and declarative LXC token bindings (`mcp_configure_lxc_bpf_token`) are exposed via the EluvixOS MCP server under `mcp:virt:read` and `mcp:virt:manage`.

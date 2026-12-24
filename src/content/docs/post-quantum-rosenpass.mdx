@@ -1,6 +1,6 @@
 # Post-Quantum Rosenpass Dual-KEM WireGuard Mesh
 
-Defend critical site-to-site and SD-Branch tunnels against **Harvest Now, Decrypt Later (HNDL)** quantum adversaries. Axonwall's `rosenpass` plugin pairs user-space **Classic McEliece 460896** (code-based KEM) and **ML-KEM-512 (Kyber-512)** (lattice-based KEM) with the ultra-fast in-kernel Linux `WireGuard` data plane.
+Defend critical site-to-site and SD-Branch tunnels against **Harvest Now, Decrypt Later (HNDL)** quantum adversaries. EluvixOS's `rosenpass` plugin pairs user-space **Classic McEliece 460896** (code-based KEM) and **ML-KEM-512 (Kyber-512)** (lattice-based KEM) with the ultra-fast in-kernel Linux `WireGuard` data plane.
 
 <a id="architecture"></a>
 
@@ -8,7 +8,7 @@ Defend critical site-to-site and SD-Branch tunnels against **Harvest Now, Decryp
 
 Standard WireGuard uses the Noise_IKpsk2 handshake over `Curve25519` (ECDHE) and encrypts transport packets with `ChaCha20-Poly1305`. While symmetric 256-bit `ChaCha20` remains resistant to Grover's quantum search algorithm, `X25519` elliptic-curve key agreement is vulnerable to Shor's algorithm on a Cryptographically Relevant Quantum Computer (CRQC).
 
-By feeding a continuously rotated 256-bit Post-Quantum Pre-Shared Key (`PSK`) derived from two orthogonal mathematical families—**Classic McEliece 460896** (Goppa codes) and **ML-KEM-512 (Kyber-512)** (Module-LWE lattices)—directly into the kernel WireGuard interface every 120 seconds (via anonymous in-RAM `memfdSecret` descriptors so ephemeral PSKs never touch disk), Axonwall achieves post-quantum forward secrecy and fail-closed boot protection (`failClosedBootGuard: true`) without sacrificing a single megabit of in-kernel WireGuard throughput.
+By feeding a continuously rotated 256-bit Post-Quantum Pre-Shared Key (`PSK`) derived from two orthogonal mathematical families—**Classic McEliece 460896** (Goppa codes) and **ML-KEM-512 (Kyber-512)** (Module-LWE lattices)—directly into the kernel WireGuard interface every 120 seconds (via anonymous in-RAM `memfdSecret` descriptors so ephemeral PSKs never touch disk), EluvixOS achieves post-quantum forward secrecy and fail-closed boot protection (`failClosedBootGuard: true`) without sacrificing a single megabit of in-kernel WireGuard throughput.
 
 <CodeBlock title="Hybrid Rosenpass Dual-KEM + Kernel WireGuard Architecture" language="text" code={`+-------------------------------------------------------------------------+
 |  USERSPACE CONTROL PLANE: rosenpass daemon (UDP :9999)                  |
@@ -28,9 +28,9 @@ By feeding a continuously rotated 256-bit Post-Quantum Pre-Shared Key (`PSK`) de
 
 ## 2. Configuring Post-Quantum Rosenpass Peers
 
-Enable the `rosenpass` plugin via `sudo axonwallctl plugin enable rosenpass` (or in [/system/plugins](/system/plugins)), then declare your Rosenpass listener and peers under `rosenpass:` inside `/etc/axonwall/vpn.yaml`:
+Enable the `rosenpass` plugin via `sudo eluvixctl plugin enable rosenpass` (or in [/system/plugins](/system/plugins)), then declare your Rosenpass listener and peers under `rosenpass:` inside `/etc/eluvixos/vpn.yaml`:
 
-<CodeBlock title="/etc/axonwall/vpn.yaml — RosenpassConfigSchema" language="yaml" code={`rosenpass:
+<CodeBlock title="/etc/eluvixos/vpn.yaml — RosenpassConfigSchema" language="yaml" code={`rosenpass:
   enabled: true
   listenPort: 9999
   listenAddresses:
@@ -50,7 +50,7 @@ Enable the `rosenpass` plugin via `sudo axonwallctl plugin enable rosenpass` (or
 
 <Callout type="tip" title="Three Ways to Manage Rosenpass Keys & Peers">
 - **Web Console:** Navigate to [/vpn/rosenpass](/vpn/rosenpass) to generate Classic McEliece 460896 + ML-KEM-512 keypairs, export peer public keys, and monitor live PSK rotation epochs.
-- **Neovim Super Configurator & Standalone TUI:** Run `axonwall-config vpn` to edit `/etc/axonwall/vpn.yaml` , or launch `axonwall-tui` and open Tab `[5] Services & PQ` (press `[g]` for PQ keypair generation, or `[w]` to isolate/cycle the target WireGuard interface such as `wg6` ). In the Web Console ( **VPN → Rosenpass** ), use **+ Isolate WG** to create a dedicated WireGuard interface so `wg0` remains an untouched recovery path.
+- **Neovim Super Configurator & Standalone TUI:** Run `axonwall-config vpn` to edit `/etc/eluvixos/vpn.yaml` , or launch `axonwall-tui` and open Tab `[5] Services & PQ` (press `[g]` for PQ keypair generation, or `[w]` to isolate/cycle the target WireGuard interface such as `wg6` ). In the Web Console ( **VPN → Rosenpass** ), use **+ Isolate WG** to create a dedicated WireGuard interface so `wg0` remains an untouched recovery path.
 - **CLI Verification:** Run `sudo systemctl status axonwall-rosenpass` and `sudo wg show wg0` to confirm active `preshared key: (hidden)` injection.
 </Callout>
 
@@ -58,7 +58,7 @@ Enable the `rosenpass` plugin via `sudo axonwallctl plugin enable rosenpass` (or
 
 ## 3. Headscale Mesh VPN: Hardened WAN Invites & Stateful Port Knocking
 
-Onboard remote users to your private Headscale WireGuard mesh directly from the WAN without exposing the Axonwall Admin Console (`/login`, `/lobby`, or `/vpn`). When `headscale.wanInvite.enabled` is active in `/etc/axonwall/vpn.yaml` (or [/vpn/mesh](/vpn/mesh)), Axonwall layers five defenses automatically:
+Onboard remote users to your private Headscale WireGuard mesh directly from the WAN without exposing the EluvixOS Admin Console (`/login`, `/lobby`, or `/vpn`). When `headscale.wanInvite.enabled` is active in `/etc/eluvixos/vpn.yaml` (or [/vpn/mesh](/vpn/mesh)), EluvixOS layers five defenses automatically:
 
 **SNI-Pinned HAProxy Allowlist + Auto-Closing Window**
 
@@ -72,7 +72,7 @@ Enable optional kernel-native UDP or TCP SYN port knocking (`headscale_knock_s*`
 Want to interconnect multiple data centers, homelabs, and roaming laptops behind an HA Headscale control plane? Follow the full step-by-step [Multi-DC Headscale Mesh VPN & HA Coordination Guide](/docs/headscale-mesh-vpn).
 </Callout>
 
-<CodeBlock title="/etc/axonwall/vpn.yaml — Headscale WAN Invite & Stateful Port Knocking" language="yaml" code={`headscale:
+<CodeBlock title="/etc/eluvixos/vpn.yaml — Headscale WAN Invite & Stateful Port Knocking" language="yaml" code={`headscale:
   enabled: true
   magicDnsDomain: tailnet.example.com
   serverUrl: https://vpn.example.com

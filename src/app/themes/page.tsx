@@ -4,8 +4,8 @@ import { RELEASE_TAG } from '@/lib/release';
 import Guide from '@/content/docs/themes.mdx';
 
 export const metadata: Metadata = {
-  title: 'Theme Customization & Repositories | Axonwall Documentation',
-  description: 'Comprehensive guide for authoring custom themes, hosting multi-theme Git repositories, and importing color palettes in Axonwall and Winnegans.',
+  title: 'Theme Customization & Repositories | EluvixOS Documentation',
+  description: 'Comprehensive guide for authoring custom themes, hosting multi-theme Git repositories, and importing color palettes in EluvixOS and Winnegans.',
   alternates: { canonical: canonicalDocsUrl('/themes') },
 };
 

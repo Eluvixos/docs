@@ -9,13 +9,13 @@ FreeIPA migration — is in
 Kerberos is enterprise-only; there is no lightweight KDC.
 </Callout>
 
-Axonwall eliminates fragmented credential silos across the Web Console, SSH/serial CLI, ZFS SMB/NFS shares, FreeRADIUS 802.1X, VPN tunnels, and Kubernetes SecOps apps. Lean Core installations authenticate administrators locally via RBAC + `/bin/bash` (or `/usr/bin/zsh` when `cli-workstation` is installed); enabling the opt-in **`directory-ldap` OpenLDAP (`slapd`) + SSSD** plugin (or `enterprise-ngfw` Starter Pack) paired with `enterprise-sso` and `identity-aware-proxy` unlocks federated OIDC/SAML, Zero-Trust IAP, and `axonwall-opshell`.
+EluvixOS eliminates fragmented credential silos across the Web Console, SSH/serial CLI, ZFS SMB/NFS shares, FreeRADIUS 802.1X, VPN tunnels, and Kubernetes SecOps apps. Lean Core installations authenticate administrators locally via RBAC + `/bin/bash` (or `/usr/bin/zsh` when `cli-workstation` is installed); enabling the opt-in **`directory-ldap` OpenLDAP (`slapd`) + SSSD** plugin (or `enterprise-ngfw` Starter Pack) paired with `enterprise-sso` and `identity-aware-proxy` unlocks federated OIDC/SAML, Zero-Trust IAP, and `axonwall-opshell`.
 
 <a id="openldap-sssd"></a>
 
 ## 1. Embedded OpenLDAP (`cn=config`) & SSSD (`directory-ldap`)
 
-When the `directory-ldap` plugin is enabled, `DirectoryManager` (`apps/axonwalld/engine/directory.go`, `slapd_bootstrap.go`, and `sssd.go`) reads runtime `system.domain` and `ha.nodeId` from `state.json` and automatically initializes an LMDB-backed `slapd` instance under `/var/lib/axonwall/ldap/` with `back_mdb`, `syncprov`, `ppolicy`, `unique`, and `accesslog` overlays:
+When the `directory-ldap` plugin is enabled, `DirectoryManager` (`apps/eluvixd/engine/directory.go`, `slapd_bootstrap.go`, and `sssd.go`) reads runtime `system.domain` and `ha.nodeId` from `state.json` and automatically initializes an LMDB-backed `slapd` instance under `/var/lib/eluvixos/ldap/` with `back_mdb`, `syncprov`, `ppolicy`, `unique`, and `accesslog` overlays:
 
 **Automatic Base DN & ppolicy Enforcement**
 
@@ -34,7 +34,7 @@ Assigning an `applianceRole` to any directory user synchronizes Web Console JWT 
 | Appliance Role | Assigned Login Shell | OS, SSH & Web Console Capabilities |
 | --- | --- | --- |
 | admin | /bin/bash (`/usr/bin/zsh` w/ `cli-workstation`) | Full superuser across Web Console, API (`axonwall-api`), interactive shell (falling back safely to `/bin/bash` on Lean Core / Minimal or upgrading to Oh My Zsh + Starship + `axonwall-config` with `cli-workstation`), and `%axonwall-admin NOPASSWD: ALL` sudo. |
-| operator | /usr/local/bin/axonwall-opshell | Operational Console access + restricted SSH menu launching `axonwall-tui --readonly`, NastyMap diagnostics, `axonwallctl status\|diff\|validate`, and bounded journal logs, with a strict SSH `-c` command allowlist preventing shell escape. |
+| operator | /usr/local/bin/axonwall-opshell | Operational Console access + restricted SSH menu launching `axonwall-tui --readonly`, NastyMap diagnostics, `eluvixctl status\|diff\|validate`, and bounded journal logs, with a strict SSH `-c` command allowlist preventing shell escape. |
 | readonly | /usr/sbin/nologin | Read-only compliance & SOC auditor visibility in the Web Console and REST API with zero interactive SSH or TTY shell login permitted on the host OS. |
 | os_only | /bin/bash or custom | Standard POSIX / ZFS SMB share / NFSv4 / FreeRADIUS 802.1X / WireGuard & OpenVPN user account with zero Web Console administrative privileges. |
 
@@ -42,7 +42,7 @@ Assigning an `applianceRole` to any directory user synchronizes Web Console JWT 
 
 ## 3. Automatic Plugin LDAP Service-Account & Group Provisioning
 
-Plugins declaring a `PluginLdapIntegrationSpec` never require manual LDAP bind setup. `DirectoryManager` automatically creates isolated bind accounts under `ou=services,<baseDN>` with unique 192-bit random secrets in `/var/lib/axonwall/secrets/ldap/plugins/`, writes client binding manifests to `/etc/axonwall/ldap-plugins/`, and provisions POSIX RBAC groups (`GIDs 10200–10232`) that automatically inherit `axonwall-admin`, `axonwall-operator`, and `axonwall-readonly` memberships:
+Plugins declaring a `PluginLdapIntegrationSpec` never require manual LDAP bind setup. `DirectoryManager` automatically creates isolated bind accounts under `ou=services,<baseDN>` with unique 192-bit random secrets in `/var/lib/eluvixos/secrets/ldap/plugins/`, writes client binding manifests to `/etc/eluvixos/ldap-plugins/`, and provisions POSIX RBAC groups (`GIDs 10200–10232`) that automatically inherit `axonwall-admin`, `axonwall-operator`, and `axonwall-readonly` memberships:
 
 | Plugin ID | Service Account (ou=services) | Auto-Provisioned POSIX Groups & GIDs |
 | --- | --- | --- |
@@ -55,17 +55,17 @@ Plugins declaring a `PluginLdapIntegrationSpec` never require manual LDAP bind s
 
 ## 4. Active-Active Multi-Provider `syncrepl` HA & Upgrade Safety
 
-When [High Availability](/docs/high-availability) is enabled across two Axonwall appliances, OpenLDAP automatically upgrades into a symmetric **Active-Active Multi-Provider (`olcMirrorMode: TRUE`)** pair (`olcServerID 1` & `olcServerID 2`) using real-time `refreshAndPersist` delta-syncrepl over mutual-TLS `ldaps://:636` pinned to the internal HA PKI CA.
+When [High Availability](/docs/high-availability) is enabled across two EluvixOS appliances, OpenLDAP automatically upgrades into a symmetric **Active-Active Multi-Provider (`olcMirrorMode: TRUE`)** pair (`olcServerID 1` & `olcServerID 2`) using real-time `refreshAndPersist` delta-syncrepl over mutual-TLS `ldaps://:636` pinned to the internal HA PKI CA.
 
 <Callout type="info" title="Live ContextCSN Drift Monitoring & Pre-Upgrade LDIF Snapshots">
-`DirectoryStatus` continuously compares local `contextCSN` against peer `peerContextCSN` and NTP clock skew (`clockSkewMs`), while configuring SSSD with dual-URI failover (`ldap://127.0.0.1:389, ldaps://<peer>:636`). Before every A/B image update (`axonwall-update`), `slapcat` exports signed `cn=config` and data LDIF backups into `/var/lib/axonwall/ldap/backups/`.
+`DirectoryStatus` continuously compares local `contextCSN` against peer `peerContextCSN` and NTP clock skew (`clockSkewMs`), while configuring SSSD with dual-URI failover (`ldap://127.0.0.1:389, ldaps://<peer>:636`). Before every A/B image update (`axonwall-update`), `slapcat` exports signed `cn=config` and data LDIF backups into `/var/lib/eluvixos/ldap/backups/`.
 </Callout>
 
 <a id="enterprise-sso"></a>
 
 ## 5. Enterprise OIDC SSO, Zero-Trust IAP & Self-Service VPN Portal
 
-External cloud identity providers, clientless application access, and end-user VPN onboarding are configured declaratively in `/etc/axonwall/security.yaml`:
+External cloud identity providers, clientless application access, and end-user VPN onboarding are configured declaratively in `/etc/eluvixos/security.yaml`:
 
 **OIDC / Entra / Okta / Google SSO**
 
@@ -79,7 +79,7 @@ External cloud identity providers, clientless application access, and end-user V
 
 Authenticated directory and SSO users can visit the self-service portal at `/vpn` to download personalized WireGuard `.conf` files, scan mobile WireGuard QR codes, or export OpenVPN client bundles without opening IT tickets.
 
-<CodeBlock title="/etc/axonwall/security.yaml (SSO & Zero-Trust IAP) + Identity Policy" language="yaml" code={`# /etc/axonwall/security.yaml
+<CodeBlock title="/etc/eluvixos/security.yaml (SSO & Zero-Trust IAP) + Identity Policy" language="yaml" code={`# /etc/eluvixos/security.yaml
 sso:
   enabled: true
   provider: "entra"
@@ -130,4 +130,4 @@ AxonWall manages credential policy centrally at **Threat Defense -> Password Pol
 - **Force Reset on Admin Change (`forceResetOnAdminChange`, default `true`)**: Admin-initiated password resets set `pwdReset: TRUE` in OpenLDAP and require the user to set a new compliant password on next login.
 - **One-Time DeckNexus Reset Links**: Administrators can mint single-use, SHA-256-hashed reset links (`https://<decknexus.domain>/reset-password?token=...`) with configurable TTL (`resetLinkTtlMinutes`, default `30`).
 - **DeckNexus `nftables` Port-Knock Stealth**: Enabling `decknexus.portKnock` hides WAN `TCP/443` behind a 2–5 port TCP/UDP knock sequence using dynamic timeout `nftables` sets (`decknexus_knock_s1..N-1`, `decknexus_knock_allowed`).
-- **Multi-Provider Sync**: Compiles and syncs unified rules across **Axonwall Core**, **OpenLDAP (`ppolicy`)**, **FreeIPA (`krbPwdPolicy`)**, **Keycloak** (Realm `passwordPolicy` + LDAP Federation), **Authelia**, and **Linux PAM (`pwquality.conf` / `faillock.conf`)**.
+- **Multi-Provider Sync**: Compiles and syncs unified rules across **EluvixOS Core**, **OpenLDAP (`ppolicy`)**, **FreeIPA (`krbPwdPolicy`)**, **Keycloak** (Realm `passwordPolicy` + LDAP Federation), **Authelia**, and **Linux PAM (`pwquality.conf` / `faillock.conf`)**.

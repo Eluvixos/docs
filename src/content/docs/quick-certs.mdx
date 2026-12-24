@@ -21,7 +21,7 @@ certificates from the old root keep working until expiry.
 
 - The plugin/facility is disabled by default (`quickCerts.enabled:
   false`).
-- `CAROOT` lives under daemon state (`/var/lib/axonwall/mkcert` by
+- `CAROOT` lives under daemon state (`/var/lib/eluvixos/mkcert` by
   default), directory mode 0700, `rootCA-key.pem` mode 0600 root-only.
 - The root is generated **lazily on first use** — never at install, never
   default-shipped. An incomplete CAROOT (cert/key mismatch) refuses to

@@ -1,19 +1,19 @@
-# Axonwall Deployment Architectures (`edge-01` UKI Perimeter + Control Plane + Vault + K3s/Storage)
+# EluvixOS Deployment Architectures (`edge-01` UKI Perimeter + Control Plane + Vault + K3s/Storage)
 
-Axonwall separates the **untrusted WAN edge** from internal infrastructure using a zero-shell, `CONFIG_MODULES=n`, pure-Go PID 1 UEFI Unified Kernel Image (`edge-01`) while running full NGFW configuration, identity, storage, and Kubernetes orchestration behind the perimeter.
+EluvixOS separates the **untrusted WAN edge** from internal infrastructure using a zero-shell, `CONFIG_MODULES=n`, pure-Go PID 1 UEFI Unified Kernel Image (`edge-01`) while running full NGFW configuration, identity, storage, and Kubernetes orchestration behind the perimeter.
 
 ---
 
-## The Four Axonwall Host Types & Role Matrix
+## The Four EluvixOS Host Types & Role Matrix
 
-Every machine in an Axonwall deployment falls into one of four explicit host roles:
+Every machine in an EluvixOS deployment falls into one of four explicit host roles:
 
 | Host Type | Binary / Image | Can Act as Edge? | Can Be HA Config Master? | Can Run K3s / Storage / Vault Duties? | Intended Placement |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1. Edge UKI** (`edge-uki`) | `axonwall-satellite` signed immutable UKI (zero shell, `CONFIG_MODULES=n`) | **Yes** (primary purpose) | **No** | **No** | Micro-VM on each physical VM host (`hostedEdge`) or dedicated perimeter bare-metal appliance |
-| **2. Full Axon** (`full-axon`) | Full `axonwalld` + Next.js Web Console + OpenZFS + KVM/LXC | **Yes** | **Yes** (opt-in via `ha.enabled: true`) | **Yes** — and can serve K3s/Storage/Vault duties *without* joining HA Config Master sync | Physical VM hypervisor host behind the Edge UKI, or standalone firewall/hypervisor appliance |
-| **3. k3s / Storage** (`k3s-storage`) | Axonwall Barebones K3s + OpenZFS + OpenEBS Storage Edition | No | No | **Yes** (cluster compute + ZFS / Mayastor NVMe-oF storage) | Worker / control-plane storage nodes (`k3s-store-01..N`) |
-| **4. Vault** (`vault`) | Axonwall Vault Edition (hardened MinIO / S3 WORM `COMPLIANCE` lock) | No | No | **Yes** (immutable backup repository only) | VLAN-isolated backup target (`vault-01:8333`) |
+| **2. Full Axon** (`full-axon`) | Full `eluvixd` + Next.js Web Console + OpenZFS + KVM/LXC | **Yes** | **Yes** (opt-in via `ha.enabled: true`) | **Yes** — and can serve K3s/Storage/Vault duties *without* joining HA Config Master sync | Physical VM hypervisor host behind the Edge UKI, or standalone firewall/hypervisor appliance |
+| **3. k3s / Storage** (`k3s-storage`) | EluvixOS Barebones K3s + OpenZFS + OpenEBS Storage Edition | No | No | **Yes** (cluster compute + ZFS / Mayastor NVMe-oF storage) | Worker / control-plane storage nodes (`k3s-store-01..N`) |
+| **4. Vault** (`vault`) | EluvixOS Vault Edition (hardened MinIO / S3 WORM `COMPLIANCE` lock) | No | No | **Yes** (immutable backup repository only) | VLAN-isolated backup target (`vault-01:8333`) |
 
 > **Golden Architecture Rule — One Edge UKI + One Full Axon HA Config Master per Physical VM Host:**
 >
@@ -30,7 +30,7 @@ Every machine in an Axonwall deployment falls into one of four explicit host rol
 | **Control Host(s)** | 1 host (`host-01`, `10.0.0.2`) all-in-one | 1 dedicated control host (`host-01`, `10.0.0.2`) | 2 HA masters (`10.0.0.11/.12`) sharing VIP `10.0.0.2` + `10.0.99.0/30` P2P sync |
 | **Immutable Vault** | Local ZFS snapshots | 1 Vault Edition host (`vault-01`, `10.0.0.20:8333`) | 1 VLAN-isolated Vault (`10.30.0.20:8333`, Compliance 30d+ WORM) |
 | **K3s & Storage** | Single-node ZFS + K3s on host | `3..N` Barebones K3s + Storage nodes (`10.0.0.31+`) | Multi-rack HA K3s control + NVMe-oF OpenEBS Mayastor & ZFS (`10.20.0.0/24`) |
-| **Interactive Guide** | [`axonwall.com/docs/deployment-guides/homelab-all-in-one`](https://axonwall.com/docs/deployment-guides/homelab-all-in-one) | [`axonwall.com/docs/deployment-guides/midrange-cluster`](https://axonwall.com/docs/deployment-guides/midrange-cluster) | [`axonwall.com/docs/deployment-guides/production-datacenter`](https://axonwall.com/docs/deployment-guides/production-datacenter) |
+| **Interactive Guide** | [`docs.eluvix.com/deployment-guides/homelab-all-in-one`](https://docs.eluvix.com/deployment-guides/homelab-all-in-one) | [`docs.eluvix.com/deployment-guides/midrange-cluster`](https://docs.eluvix.com/deployment-guides/midrange-cluster) | [`docs.eluvix.com/deployment-guides/production-datacenter`](https://docs.eluvix.com/deployment-guides/production-datacenter) |
 
 ---
 
@@ -44,9 +44,9 @@ flowchart LR
 ```
 
 Key configuration points:
-- `/etc/axonwall/interfaces.yaml`: `enp2s0` set to `role: wan-delegated`, `br-lan` set to `10.0.0.2/24` with `ipv4Gateway: 10.0.0.1`.
-- `/etc/axonwall/virt.yaml`: `hostedEdge.hostname: edge-01`, `edgeAddress: 10.0.0.1/24`, `edgeMgmtAddress: 10.0.0.3/24`, `hostAddress: 10.0.0.2/24`.
-- `/etc/axonwall/ha.yaml`: `VI_LAN_EDGE_FAILOVER` with `trackHostedEdgeIp: 10.0.0.3` so `host-01` holds `FAULT` while `edge-01` is healthy and claims `10.0.0.1/24` only if `edge-01` fails.
+- `/etc/eluvixos/interfaces.yaml`: `enp2s0` set to `role: wan-delegated`, `br-lan` set to `10.0.0.2/24` with `ipv4Gateway: 10.0.0.1`.
+- `/etc/eluvixos/virt.yaml`: `hostedEdge.hostname: edge-01`, `edgeAddress: 10.0.0.1/24`, `edgeMgmtAddress: 10.0.0.3/24`, `hostAddress: 10.0.0.2/24`.
+- `/etc/eluvixos/ha.yaml`: `VI_LAN_EDGE_FAILOVER` with `trackHostedEdgeIp: 10.0.0.3` so `host-01` holds `FAULT` while `edge-01` is healthy and claims `10.0.0.1/24` only if `edge-01` fails.
 
 ---
 
@@ -63,7 +63,7 @@ flowchart TB
 ```
 
 - Host 1 (`host-01` + `edge-01`) runs control services and is tainted `CriticalAddonsOnly=true:NoSchedule` so user/application pods never compete with NGFW routing or DNS/DHCP.
-- Host 2 (`vault-01`) runs **Axonwall Vault Edition** with `VAULT_DATA_DEVICE` ZFS pool and `COMPLIANCE` Object Lock (`403` on delete). Clients receive only `backup-writer` keys and `/etc/axonwall/certs/ca.crt`.
+- Host 2 (`vault-01`) runs **EluvixOS Vault Edition** with `VAULT_DATA_DEVICE` ZFS pool and `COMPLIANCE` Object Lock (`403` on delete). Clients receive only `backup-writer` keys and `/etc/eluvixos/certs/ca.crt`.
 - Hosts `3..N` run **Barebones K3s + Storage Edition**, joining over WireGuard/Cilium mesh for OpenEBS `axonwall-zfs-local` and `axonwall-replicated-ha`.
 
 ---
@@ -83,5 +83,5 @@ flowchart TB
 ```
 
 - **Perimeter HA**: Dual bare-metal `sku-x86-enterprise-10g-25g` UKIs (`edge-01`, `edge-02`) share one WAN MAC and one LAN gateway VIP (`10.0.0.1/24`), reconnecting to Hub VIP `wss://10.0.0.2:2966/ws/satellite` seamlessly across either Master failover.
-- **Control Plane HA**: Two full Axonwall Masters sit behind `edge-01` with **no WAN VLAN exposure**, replicating Keepalived VRRP, `conntrackd`, mTLS state/SQLite, Chrony, OpenLDAP `syncrepl`, Kea HA, and ZFS snapshots over a direct P2P `eth3` link (`10.0.99.1/30 <-> 10.0.99.2/30`).
+- **Control Plane HA**: Two full EluvixOS Masters sit behind `edge-01` with **no WAN VLAN exposure**, replicating Keepalived VRRP, `conntrackd`, mTLS state/SQLite, Chrony, OpenLDAP `syncrepl`, Kea HA, and ZFS snapshots over a direct P2P `eth3` link (`10.0.99.1/30 <-> 10.0.99.2/30`).
 - **Storage & Backups**: Dedicated `VLAN 30` enforces strict S3-only (`8333`) backup ingestion into `vault-01`, while `VLAN 20` isolates multi-rack K3s etcd quorum and NVMe-oF Mayastor storage replication.

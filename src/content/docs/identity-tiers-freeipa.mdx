@@ -1,6 +1,6 @@
 # Identity tiers, super mode & FreeIPA
 
-Axonwall identity has two tiers. The **lightweight tier** is the default:
+EluvixOS identity has two tiers. The **lightweight tier** is the default:
 host OpenLDAP (`directory-ldap`) + SSSD on the appliance. The
 **enterprise tier** is FreeIPA — directory, Kerberos, integrated DNS, and
 Dogtag CA — running **strictly as a Helm chart in k3s**, never as a host
@@ -11,7 +11,7 @@ enterprise tier via FreeIPA, and NFS `sec=krb5` is super-mode-only.
 The capability code is merged (DesiredState backend enums, provider
 abstraction, the `freeipa` plugin, and the `axonwall/charts` FreeIPA chart
 0.1.0), but FreeIPA's runtime behaviour under `hostUsers: false` on
-Axonwall's k3s is **unverified** until the hardware runtime spike reads
+EluvixOS's k3s is **unverified** until the hardware runtime spike reads
 out, and the `migrate-ds` import step is refused until its lab proof
 lands. Nothing on this page claims a live, verified FreeIPA deployment.
 If the runtime spike fails outright, FreeIPA waits — the "strictly Helm"
@@ -91,7 +91,7 @@ replica replacement. The policy, enforced by schema validation:
 The `freeipa` plugin (`provides: [directory, kerberos, dns-authority,
 ca]`, `conflicts: [directory-ldap]`, disabled by default) renders
 per-server HelmChart CRs against the `freeipa` chart in
-[axonwall/charts](https://github.com/axonwall/charts) (chart 0.1.0,
+[axonwall/charts](https://github.com/Eluvixos/charts) (chart 0.1.0,
 version-pinned, allowlisted). Chart facts from the merged code:
 
 - **One Helm release per FreeIPA server** (`mode: master|replica`), never
@@ -131,7 +131,7 @@ validation on illegal combinations:
 
 | Choice | Default | Alternatives |
 | --- | --- | --- |
-| DNS (`freeipa.dnsEnabled`) | Integrated BIND authoritative for the **identity zone only**; clients stay on Unbound, which forwards. | Off: Axonwall publishes the identity SRV records itself into host BIND (`dnsAuthority.backend` stays `bind9`). |
+| DNS (`freeipa.dnsEnabled`) | Integrated BIND authoritative for the **identity zone only**; clients stay on Unbound, which forwards. | Off: EluvixOS publishes the identity SRV records itself into host BIND (`dnsAuthority.backend` stays `bind9`). |
 | CA (`freeipa.caMode`) | `integrated` Dogtag self-signed root in-cluster. | `external`: a real CA signs the IPA CA CSR into a subordinate CA certificate (two-step; chain secret required). `ca-less`: operator-supplied HTTP/LDAP leaf certificates, no IPA issuance (lab/small only; leaf secret required). |
 
 **mkcert cannot sign a FreeIPA external CA.** Its issuance is leaf-only
@@ -175,7 +175,7 @@ date around it yet.
 FreeRADIUS authenticates against the active directory backend with
 `rlm_ldap` bind-as-user PAP. The supported 802.1X methods are
 **EAP-TTLS/PAP and EAP-TLS**. **MS-CHAPv2 is not supported** in either
-tier (it would require AD-trust NT hashes, which Axonwall deliberately
+tier (it would require AD-trust NT hashes, which EluvixOS deliberately
 does not configure), so PEAP/MS-CHAPv2 supplicant profiles will not work.
 Kerberos is enterprise-only via FreeIPA; there is no lightweight KDC,
 keytab on-ramp, or lightweight NFS `sec=krb5`.

@@ -1,4 +1,4 @@
-name: Deploy Axonwall Docs Site
+name: Deploy EluvixOS Docs Site
 
 on:
   push:

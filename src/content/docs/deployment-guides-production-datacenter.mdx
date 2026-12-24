@@ -6,9 +6,9 @@ Tier 3 Guide • Production Data Center HA • {RELEASE_TAG}
 
 # Production Data Center High-Availability & Bare-Metal UKI Guide
 
-Zero-single-point-of-failure architecture engineered for colocation cages and multi-rack private clouds: **2 bare-metal Edge UKIs (`edge-01` & `edge-02`)** in Active/Standby HA at the WAN edge, **2 full Axonwall hosts** behind the firewall as 6-plane HA configuration masters, **1 VLAN-isolated Immutable Vault**, and **N K3s + NVMe-oF OpenEBS Mayastor & ZFS storage nodes**.
+Zero-single-point-of-failure architecture engineered for colocation cages and multi-rack private clouds: **2 bare-metal Edge UKIs (`edge-01` & `edge-02`)** in Active/Standby HA at the WAN edge, **2 full EluvixOS hosts** behind the firewall as 6-plane HA configuration masters, **1 VLAN-isolated Immutable Vault**, and **N K3s + NVMe-oF OpenEBS Mayastor & ZFS storage nodes**.
 
-![Production Data Center Axonwall isometric diagram depicting dual bare-metal UKIs, dual HA masters behind firewall, isolated Vault with amber padlock, and 4-node K3s storage rack](/docs/deployment-guides/production-datacenter.png)
+![Production Data Center EluvixOS isometric diagram depicting dual bare-metal UKIs, dual HA masters behind firewall, isolated Vault with amber padlock, and 4-node K3s storage rack](/docs/deployment-guides/production-datacenter.png)
 
 <DatacenterHaArchitectureSvg />
 
@@ -47,16 +47,16 @@ In a full Data Center deployment, **bring up the internal Masters before flashin
 
 ## Phase 1 (Start First): Bring Up Dual Configuration Masters (`master-01`, then `master-02`)
 
-Always bring up **`axonwall-master-01` first**, followed by **`axonwall-master-02`**. Both run the **Axonwall Full Edition ISO** behind the firewall on `VLAN 10` and share the floating Hub VIP **`10.0.0.2/24`**.
+Always bring up **`axonwall-master-01` first**, followed by **`axonwall-master-02`**. Both run the **EluvixOS Full Edition ISO** behind the firewall on `VLAN 10` and share the floating Hub VIP **`10.0.0.2/24`**.
 
 ### 1A. Initialize `axonwall-master-01` (Machine #1)
 
 1. Install the Full Edition ISO on `master-01` with `vlan10` IP `10.0.0.11/24` and direct P2P `eth3` IP `10.0.99.1/30`.
 2. Enable `high-availability`, `directory-ldap`, `core-nas`, `core-k3s`, and `etckeeper-audit`.
-3. Configure `/etc/axonwall/ha.yaml` as `role: master` (`priority: 150`) owning Hub VIP `10.0.0.2/24`, apply with `axonwallctl apply --auto-confirm`, and verify `10.0.0.2` is active on `vlan10` and `/etc/axonwall/certs/ca.crt` exists.
+3. Configure `/etc/eluvixos/ha.yaml` as `role: master` (`priority: 150`) owning Hub VIP `10.0.0.2/24`, apply with `eluvixctl apply --auto-confirm`, and verify `10.0.0.2` is active on `vlan10` and `/etc/eluvixos/certs/ca.crt` exists.
 
-<CodeBlock title="Machine #1 (/etc/axonwall/ha.yaml on axonwall-master-01)" language="yaml" code={`# Enable HA + LDAP modules on BOTH Masters first:
-# sudo axonwallctl plugin enable high-availability directory-ldap core-nas core-k3s etckeeper-audit
+<CodeBlock title="Machine #1 (/etc/eluvixos/ha.yaml on axonwall-master-01)" language="yaml" code={`# Enable HA + LDAP modules on BOTH Masters first:
+# sudo eluvixctl plugin enable high-availability directory-ldap core-nas core-k3s etckeeper-audit
 
 ha:
   enabled: true
@@ -85,7 +85,7 @@ ha:
     enabled: true
     mode: direct_stream
     databases:
-      - /var/lib/axonwall/headscale/db.sqlite
+      - /var/lib/eluvixos/headscale/db.sqlite
     syncIntervalSeconds: 5
     listenPort: 9876
     transport: mtls
@@ -102,16 +102,16 @@ ha:
 ### 1B. Join `axonwall-master-02` (Machine #2)
 
 1. Install the Full Edition ISO on `master-02` with `vlan10` IP `10.0.0.12/24` and `eth3` IP `10.0.99.2/30`.
-2. Enable the same plugins, then write `/etc/axonwall/ha.yaml` with `role: backup`, `priority: 100`, `peerAddress: 10.0.99.1`, `peerIp: 10.0.99.1`, and the **same** `syncPassword`.
+2. Enable the same plugins, then write `/etc/eluvixos/ha.yaml` with `role: backup`, `priority: 100`, `peerAddress: 10.0.99.1`, `peerIp: 10.0.99.1`, and the **same** `syncPassword`.
 3. Apply on `master-02` and verify 6-plane HA sync + shared Hub CA replication (`ha.yaml` sync over `:9876` + `/api/v1/sync/pki-enroll`) before bringing up the bare-metal Edge UKIs:
 
 <CodeBlock title="Verify Dual Master HA Peer & Shared PKI CA Sync" language="bash" code={`# Run on master-01 after master-02 applies ha.yaml:
-sudo axonwallctl ha status
+sudo eluvixctl ha status
 ip -4 addr show vlan10 | grep 10.0.0.2
 curl -sk https://10.0.0.2:2966/api/v1/status | head -c 300`} />
 
 <Callout type="tip" title="One Shared Hub mTLS CA Across Both Masters">
-Axonwall's HA Engine (`/api/v1/sync/pki-enroll` over TCP `9876`) replicates the Hub CA and satellite enrollments to `master-02` so `edge-01` and `edge-02` validate cleanly against whichever Master currently holds `10.0.0.2`.
+EluvixOS's HA Engine (`/api/v1/sync/pki-enroll` over TCP `9876`) replicates the Hub CA and satellite enrollments to `master-02` so `edge-01` and `edge-02` validate cleanly against whichever Master currently holds `10.0.0.2`.
 </Callout>
 
 ---
@@ -120,7 +120,7 @@ Axonwall's HA Engine (`/api/v1/sync/pki-enroll` over TCP `9876`) replicates the 
 
 ## Phase 2 (Machines #3 & #4): How to Prepare a Bare-Metal UKI Edge Host (`edge-01` & `edge-02`)
 
-Unlike full Axonwall nodes, a **bare-metal Edge UKI host has no Debian installer ISO, no writable root OS, no shell, and no SSH**. You prepare a single EFI executable (`axonwall-edge-<sku>.efi`) compiled for your NIC/hardware SKU and boot it directly from UEFI into RAM.
+Unlike full EluvixOS nodes, a **bare-metal Edge UKI host has no Debian installer ISO, no writable root OS, no shell, and no SSH**. You prepare a single EFI executable (`axonwall-edge-<sku>.efi`) compiled for your NIC/hardware SKU and boot it directly from UEFI into RAM.
 
 ### Step 2.1: Hardware & UEFI BIOS Preparation (Both `edge-01` & `edge-02`)
 
@@ -134,20 +134,20 @@ Configure the server BIOS/UEFI on both perimeter boxes before booting:
 
 ### Step 2.2: Build (or Download) the Hardware-SKU Signed UKI & Fetch Hub CA + ZTP Token
 
-On `master-01` (or your build workstation), grab `/etc/axonwall/certs/ca.crt` and a Zero-Touch Provisioning token (`ztpToken`), and build the `sku-x86-enterprise-10g-25g` (or `sku-x86-intel-n100-i226` / `sku-arm64-router`) full UKI:
+On `master-01` (or your build workstation), grab `/etc/eluvixos/certs/ca.crt` and a Zero-Touch Provisioning token (`ztpToken`), and build the `sku-x86-enterprise-10g-25g` (or `sku-x86-intel-n100-i226` / `sku-arm64-router`) full UKI:
 
 <CodeBlock title="On master-01: Build Signed Enterprise 10G/25G UKI & Export Hub Trust Material" language="bash" code={`# 1. Build signed enterprise 10G/25G UEFI UKI (outputs packaging/edge-uki/output/axonwall-edge-sku-x86-enterprise-10g-25g.efi)
 ./packaging/edge-uki/build-edge-uki.sh \\
   --sku sku-x86-enterprise-10g-25g \\
   --mode full-uki \\
   --hub wss://10.0.0.2:2966/ws/satellite \\
-  --kexec-sign-cert /etc/axonwall/certs/uki-sign.pem \\
-  --kexec-sign-key /etc/axonwall/certs/uki-sign.key
+  --kexec-sign-cert /etc/eluvixos/certs/uki-sign.pem \\
+  --kexec-sign-key /etc/eluvixos/certs/uki-sign.key
 
 # 2. Check the SHA-256 & ZTP token + CA cert to embed in cloud-init seed
 sha256sum packaging/edge-uki/output/axonwall-edge-sku-x86-enterprise-10g-25g.efi
-sudo cat /etc/axonwall/edge-ztp.token
-cat /etc/axonwall/certs/ca.crt`} />
+sudo cat /etc/eluvixos/edge-ztp.token
+cat /etc/eluvixos/certs/ca.crt`} />
 
 ### Step 2.3: Choose Your Bare-Metal Boot Method
 
@@ -191,7 +191,7 @@ axonwall:
   sku: sku-x86-enterprise-10g-25g
   ca_cert: |
     -----BEGIN CERTIFICATE-----
-    <PASTE /etc/axonwall/certs/ca.crt HERE>
+    <PASTE /etc/eluvixos/certs/ca.crt HERE>
     -----END CERTIFICATE-----
   interfaces:
     - name: wan
@@ -221,7 +221,7 @@ sudo umount /mnt/uki-efi /mnt/uki-seed
 
 #### Method B: Diskless iPXE / HTTP Netboot (Zero Local Disk)
 
-If you prefer completely diskless servers booted over the management/PXE network via Axonwall's `netboot-pxe` plugin, serve `axonwall-edge-sku-x86-enterprise-10g-25g.efi` over HTTPS and pass identity/interface parameters on the UEFI kernel command line:
+If you prefer completely diskless servers booted over the management/PXE network via EluvixOS's `netboot-pxe` plugin, serve `axonwall-edge-sku-x86-enterprise-10g-25g.efi` over HTTPS and pass identity/interface parameters on the UEFI kernel command line:
 
 <CodeBlock title="Diskless iPXE Menu Entries for edge-01 (Active) & edge-02 (Standby)" language="bash" code={`#!ipxe
 # On edge-01 (10.0.0.3 mgmt, VIP 10.0.0.1, Active):
@@ -248,7 +248,7 @@ Create a raw 640 MiB FAT32 disk image using `fallocate` + `losetup` with the exa
 2. **Power on `edge-02` second**:
    - `edge-02` sees `edge-01`'s heartbeat on `VLAN 4001`, keeps its `VLAN 4000` WAN port hardware-fenced (`standby`), joins `wss://10.0.0.2:2966`, and syncs full `nftables` + conntrack state from `edge-01` / Hub.
 
-<CodeBlock title="On master-01: Verify Both Bare-Metal Edge UKIs Enrolled & Syncing HA" language="bash" code={`sudo axonwallctl fleet list
+<CodeBlock title="On master-01: Verify Both Bare-Metal Edge UKIs Enrolled & Syncing HA" language="bash" code={`sudo eluvixctl fleet list
 ping -c 2 10.0.0.3   # edge-01 Active
 ping -c 2 10.0.0.4   # edge-02 Standby
 ping -c 2 10.0.0.1   # Floating Edge LAN Gateway VIP`} />
@@ -257,9 +257,9 @@ ping -c 2 10.0.0.1   # Floating Edge LAN Gateway VIP`} />
 
 ## Phase 3 (Machine #5): Deploy Isolated Vault Appliance (`VLAN 30`)
 
-Install `vault-01` (`10.30.0.20/24`, GW `10.30.0.1`, NTP `10.0.0.2`) using the **Axonwall Vault Edition ISO**. Configure firewall rules on your Configuration Masters / core routers so `VLAN 30` drops all inbound traffic except `TCP 8333` (SeaweedFS S3 TLS) from designated backup sources (`VLAN 10` & `VLAN 20`) and `TCP 22` from your bastion/OOB network:
+Install `vault-01` (`10.30.0.20/24`, GW `10.30.0.1`, NTP `10.0.0.2`) using the **EluvixOS Vault Edition ISO**. Configure firewall rules on your Configuration Masters / core routers so `VLAN 30` drops all inbound traffic except `TCP 8333` (SeaweedFS S3 TLS) from designated backup sources (`VLAN 10` & `VLAN 20`) and `TCP 22` from your bastion/OOB network:
 
-<CodeBlock title="Vault Firewall Policy in /etc/axonwall/firewall.yaml & Immutability Check" language="yaml" code={`# Allow backup writers on Control + K3s subnets to push WORM snapshots on TCP 8333 only
+<CodeBlock title="Vault Firewall Policy in /etc/eluvixos/firewall.yaml & Immutability Check" language="yaml" code={`# Allow backup writers on Control + K3s subnets to push WORM snapshots on TCP 8333 only
 - name: allow-backups-to-vault-s3
   action: accept
   direction: forward

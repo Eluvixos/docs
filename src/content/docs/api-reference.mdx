@@ -2,7 +2,7 @@ import { RELEASE_VERSION } from '@/lib/release';
 
 # REST, Fleet/MCP, Agent Socket & Terraform Reference
 
-Automate Axonwall through standardized OpenAPI REST endpoints, real-time Server-Sent Events (SSE) telemetry streams, Fleet & Model Context Protocol (MCP) APIs, privileged Unix domain sockets, and the official Terraform / OpenTofu provider.
+Automate EluvixOS through standardized OpenAPI REST endpoints, real-time Server-Sent Events (SSE) telemetry streams, Fleet & Model Context Protocol (MCP) APIs, privileged Unix domain sockets, and the official Terraform / OpenTofu provider.
 
 ## Authentication
 
@@ -22,7 +22,7 @@ The Next.js Console exposes a versioned OpenAPI 3.1 specification at `/api/v1/op
 | --- | --- | --- |
 | GET | /api/v1/openapi.json | Machine-readable OpenAPI 3.1 specification for SDK generation and API clients. |
 | GET | /api/v1/status | Appliance health, version (`{RELEASE_VERSION}`), active boot slot/BE/snapshot, and Commit-Confirm timer state. |
-| GET / PUT | /api/v1/state | Read or stage the merged DesiredState across all 14 `/etc/axonwall/*.yaml` domains. |
+| GET / PUT | /api/v1/state | Read or stage the merged DesiredState across all 14 `/etc/eluvixos/*.yaml` domains. |
 | POST | /api/v1/apply | Validate (`nft -c`), apply DesiredState bundle, and arm Commit-Confirm watchdog (60–120s). |
 | POST | /api/v1/confirm | Confirm active Commit-Confirm transaction, disarm timer, and persist GitOps revision. |
 | POST | /api/v1/rollback | Immediately revert to last-known-good state or a specified GitOps revision SHA. |
@@ -36,7 +36,7 @@ The Next.js Console exposes a versioned OpenAPI 3.1 specification at `/api/v1/op
 | GET / POST | /api/system/update | Release check, release-channel selection (`set-channel` for `stable`/`beta`/`nightly`), OTA updates (`update` / `activate` / `verify`), ZFSBootMenu (`zbm-*`), and Btrfs + Snapper (`btrfs-snapshot`, `btrfs-delete-snapshot`, `btrfs-rollback-snapshot`, `btrfs-sync-grub`), with `403` admin RBAC enforcement. |
 | GET / POST | /api/v1/security/fail2ban | Inspect compiled & live Fail2ban jails, banned IP counts, runtime status errors, and trigger manual IP `ban`/`unban` actions when `fail2ban` is enabled. |
 | GET / POST | /api/k3s & /api/k3s/logs/stream | Query K3s runtime & etcd snapshots, trigger cluster HA join or etcd save/restore, and stream live pod/container SSE logs for Browser K9s Live Explorer. |
-| GET / POST | /api/v1/security/threat-harvester/* | Axonwall Blackbox Threat-LLM Harvester: inspect TCX/tracepoint/uprobe telemetry (`status`), filter/review/Teacher-LLM-annotate/simulate episodes (`episodes`), stream Crypto-PAn anonymized Dual-Track `.tar.zst` bundles (`export`), and upload via AWS SigV4 (`ship`). |
+| GET / POST | /api/v1/security/threat-harvester/* | EluvixOS Blackbox Threat-LLM Harvester: inspect TCX/tracepoint/uprobe telemetry (`status`), filter/review/Teacher-LLM-annotate/simulate episodes (`episodes`), stream Crypto-PAn anonymized Dual-Track `.tar.zst` bundles (`export`), and upload via AWS SigV4 (`ship`). |
 | GET / POST / DEL | /api/v1/netflow/* | NetFlow/IPFIX/sFlow Collector Studio: `status`, `query` (FQL / ClickHouse / `scope: fleet`), `stream` (SSE), `exporters`, `templates`, `alerts`, `reports` (95th-pct CSV/MD/JSON), `baselines`, `geoip/update`, `metrics` (Prometheus), and `test-inject`. |
 | GET / POST | /api/v1/topology/* | Topology Studio multi-host fabric editor: merged `fabric` graph (with live kernel `rxBps`/`txBps` NIC deltas, peer TCP RTT `latencyMs`/rolling `lossPct`, and NetFlow `dominantProtocol`/`topTalkers`), strict Green/Yellow/Red `probe`, phased transactional `apply`, NetBox/LibreNMS Triad `sync`, and Bi-Directional Multi-DC NetBox stitching (`POST /api/v1/topology/multidc`, `POST /v1/topology/multidc/netbox` `pull-all`). |
 | GET / POST | /api/v1/services/\{netbox,librenms\}/* | K3s NetBox v4 DCIM/IPAM (`status`, `sync`) and LibreNMS discovery hub (`status`, `sync`, `topology`, `netbox-sync`, `webhook`). |
@@ -71,7 +71,7 @@ Remote Edge UKI satellites and AI SecOps agents integrate via dedicated fleet en
 
 ### /api/v1/fleet/enroll & /api/v1/fleet/heartbeat
 
-Zero-Touch Provisioning (ZTP) CSR enrollment and periodic mTLS telemetry/policy heartbeat endpoints for distributed `axonwall-satellite` Edge UKI appliances declared under `fleet.nodes` in `/etc/axonwall/ha.yaml`.
+Zero-Touch Provisioning (ZTP) CSR enrollment and periodic mTLS telemetry/policy heartbeat endpoints for distributed `axonwall-satellite` Edge UKI appliances declared under `fleet.nodes` in `/etc/eluvixos/ha.yaml`.
 
 ### /api/v1/mcp & /api/v1/mcp/sse
 
@@ -81,21 +81,21 @@ Streamable HTTP JSON-RPC 2.0 and SSE Model Context Protocol endpoints exposing *
 
 <a id="terminal"></a>
 
-## 3. Privileged Agent Socket IPC (`axonwalld`)
+## 3. Privileged Agent Socket IPC (`eluvixd`)
 
-Internal controllers and CLI tools communicate with `axonwalld` over three specialized Unix domain sockets in `/run/axonwall/`, authenticated with the 32-byte local token at `/etc/axonwall/agent.token`:
+Internal controllers and CLI tools communicate with `eluvixd` over three specialized Unix domain sockets in `/run/axonwall/`, authenticated with the 32-byte local token at `/etc/eluvixos/agent.token`:
 
 <CodeBlock title="Agent HTTP API Socket (/run/axonwall/agent-api.sock)" language="bash" code={`# Query daemon status & Commit-Confirm watchdog timer:
 sudo curl -s --unix-socket /run/axonwall/agent-api.sock \\
-  -H "X-Axonwall-Agent-Token: $(sudo cat /etc/axonwall/agent.token)" \\
+  -H "X-EluvixOS-Agent-Token: $(sudo cat /etc/eluvixos/agent.token)" \\
   http://localhost/v1/status | jq .
 
 # Query HA Sync Trust & ECDSA P-256 PKI enrollment state:
 sudo curl -s --unix-socket /run/axonwall/agent-api.sock \\
-  -H "X-Axonwall-Agent-Token: $(sudo cat /etc/axonwall/agent.token)" \\
+  -H "X-EluvixOS-Agent-Token: $(sudo cat /etc/eluvixos/agent.token)" \\
   http://localhost/v1/ha/sync-trust | jq .`} />
 
-<CodeBlock title="IPC Sockets & Endpoints Summary" language="typescript" code={`// 1. /run/axonwall/agent-api.sock (0660 root:axonwall-api, HTTP/SSE + X-Axonwall-Agent-Token)
+<CodeBlock title="IPC Sockets & Endpoints Summary" language="typescript" code={`// 1. /run/axonwall/agent-api.sock (0660 root:axonwall-api, HTTP/SSE + X-EluvixOS-Agent-Token)
 //    GET  /v1/status                     -> Daemon health, active bundle hash, pending Commit-Confirm job
 //    POST /v1/apply                      -> Compile & apply nftables + daemon configs with Commit-Confirm
 //    POST /v1/confirm                    -> Confirm pending jobId and disarm rollback timer
@@ -140,12 +140,12 @@ sudo curl -s --unix-socket /run/axonwall/agent-api.sock \\
 
 ## 4. Official Terraform & OpenTofu Provider (`terraform-provider-axonwall`)
 
-Manage fleets of bare-metal, Proxmox/KVM, and Cloud Edge UKI Axonwall appliances declaratively from Infrastructure-as-Code pipelines using the official Go Plugin Framework provider (`terraform-provider-axonwall`):
+Manage fleets of bare-metal, Proxmox/KVM, and Cloud Edge UKI EluvixOS appliances declaratively from Infrastructure-as-Code pipelines using the official Go Plugin Framework provider (`terraform-provider-axonwall`):
 
 <CodeBlock title="main.tf — Declarative DesiredState & Zero-Touch Cloud-Init Generation" language="hcl" code={`terraform {
   required_providers {
     axonwall = {
-      source  = "axonwall/axonwall"
+      source  = "Eluvixos/eluvixos"
       version = "~> ${RELEASE_VERSION}"
     }
   }
@@ -177,4 +177,4 @@ resource "axonwall_desired_state" "core_cluster" {
 
 ## Standalone Axonwall UKI API v1
 
-The Zero-Shell Axonwall Go PID 1 binary (`apps/axonwall-satellite`) also exposes its own dual-mode OpenAPI 3.1.0 REST API (`GET /openapi.json`, `/api/v1/*`) directly over inbound TLS 1.3 HTTPS (`axonwall.api=<ip>:<port>`) or tunneled through the Ecosystem OS Hub (`POST /api/v1/fleet/uki-api`). See [Axonwall UKI API v1 & Custom Binary Bundling](/docs/uki-api-and-custom-binaries) for endpoints, mTLS setup, `UkiDesiredConfig`, and custom static binary recipes.
+The Zero-Shell EluvixOS Go PID 1 binary (`apps/axonwall-satellite`) also exposes its own dual-mode OpenAPI 3.1.0 REST API (`GET /openapi.json`, `/api/v1/*`) directly over inbound TLS 1.3 HTTPS (`axonwall.api=<ip>:<port>`) or tunneled through the Ecosystem OS Hub (`POST /api/v1/fleet/uki-api`). See [Axonwall UKI API v1 & Custom Binary Bundling](/docs/uki-api-and-custom-binaries) for endpoints, mTLS setup, `UkiDesiredConfig`, and custom static binary recipes.

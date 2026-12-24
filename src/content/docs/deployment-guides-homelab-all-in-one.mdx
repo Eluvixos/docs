@@ -6,9 +6,9 @@ Tier 1 Guide • Single Host All-in-One • {RELEASE_TAG}
 
 # Home-Lab All-in-One Setup Guide (Virtualized UKI `edge-01` + Full Host)
 
-Run the entire Axonwall stack—zero-surface WAN perimeter firewall, DNS/DHCP, WireGuard/OpenVPN, HAProxy, OpenZFS storage, Kubernetes (K3s), and Vigilante SOC—on a single mini-PC, workstation, or homelab server (`control-01`) while keeping untrusted WAN packets completely isolated from the host OS inside the RAM-only `edge-01` UKI micro-VM (`VM 100`).
+Run the entire EluvixOS stack—zero-surface WAN perimeter firewall, DNS/DHCP, WireGuard/OpenVPN, HAProxy, OpenZFS storage, Kubernetes (K3s), and Vigilante SOC—on a single mini-PC, workstation, or homelab server (`control-01`) while keeping untrusted WAN packets completely isolated from the host OS inside the RAM-only `edge-01` UKI micro-VM (`VM 100`).
 
-![Axonwall Home-Lab All-in-One isometric diagram: ISP ONT into cyan virtualized UKI module edge-01 inside single chassis with emerald host stack and LAN switch](/docs/deployment-guides/homelab-all-in-one.png)
+![EluvixOS Home-Lab All-in-One isometric diagram: ISP ONT into cyan virtualized UKI module edge-01 inside single chassis with emerald host stack and LAN switch](/docs/deployment-guides/homelab-all-in-one.png)
 
 <HomelabPacketFlowSvg />
 
@@ -33,7 +33,7 @@ Before installing, verify the single physical host meets these baseline requirem
 ## Step 1: Cabling & Full Edition Install
 
 1. Connect your ISP modem/ONT to `enp2s0` (WAN) and your LAN switch to `enp3s0` (LAN).
-2. Boot the **Axonwall Full Edition ISO**, select your ZFS mirror or single-NVMe root pool (`tank`), set the hostname (for example `control-01`), and assign the initial management IP on `enp3s0` (`10.0.0.2/24`).
+2. Boot the **EluvixOS Full Edition ISO**, select your ZFS mirror or single-NVMe root pool (`tank`), set the hostname (for example `control-01`), and assign the initial management IP on `enp3s0` (`10.0.0.2/24`).
 3. Log in over SSH or local console and verify hardware KVM and NIC names:
 
 <CodeBlock title="Verify KVM Acceleration & Network Devices" language="bash" code={`ls -l /dev/kvm && ip -br link show`} />
@@ -43,17 +43,17 @@ Before installing, verify the single physical host meets these baseline requirem
 Fresh installs start lean with only `core-firewall` active. Enable virtualization, high availability (for automatic `10.0.0.1` VIP failover), ZFS NAS, K3s, Vigilante SOC, and optionally the `libvirt` runtime + `virt-manager` hardware editor plugins:
 
 <CodeBlock title="Enable Core Roles & Optional Libvirt Runtime" language="bash" code={`# Enable all-in-one core roles
-sudo axonwallctl plugin enable core-virt high-availability core-nas core-k3s core-vigilante etckeeper-audit
+sudo eluvixctl plugin enable core-virt high-availability core-nas core-k3s core-vigilante etckeeper-audit
 
 # Optional (recommended): install libvirt runtime + virt-manager VM hardware editor
-sudo axonwallctl plugin install libvirt
-sudo axonwallctl plugin enable libvirt virt-manager`} />
+sudo eluvixctl plugin install libvirt
+sudo eluvixctl plugin enable libvirt virt-manager`} />
 
 ## Step 3: Delegate WAN (`wan-delegated`) & Configure `br-lan`
 
-Setting the WAN interface role to `wan-delegated` ensures `axonwalld` attaches `enp2s0` to `br-wan` with a locally administered MAC (avoiding L2 MAC duplication with `edge-01`), drops host-originated WAN frames in `table bridge axonwall_wan`, and routes host outbound traffic through `10.0.0.1`.
+Setting the WAN interface role to `wan-delegated` ensures `eluvixd` attaches `enp2s0` to `br-wan` with a locally administered MAC (avoiding L2 MAC duplication with `edge-01`), drops host-originated WAN frames in `table bridge axonwall_wan`, and routes host outbound traffic through `10.0.0.1`.
 
-<CodeBlock title="/etc/axonwall/interfaces.yaml" language="yaml" code={`version: 1
+<CodeBlock title="/etc/eluvixos/interfaces.yaml" language="yaml" code={`version: 1
 interfaces:
   - name: wan
     device: enp2s0
@@ -75,9 +75,9 @@ interfaces:
 
 ## Step 4: Define Virtualized Edge UKI `edge-01` (VM 100)
 
-Configure `hostedEdge` in `/etc/axonwall/virt.yaml` (or visually in the Web UI under **Compute & VMs → Hosted Edge (NGFW)** at `/compute/hosted-edge`). Choose `runtime: libvirt` (if you enabled the `libvirt` plugin in Step 2) or `runtime: native` for direct QEMU:
+Configure `hostedEdge` in `/etc/eluvixos/virt.yaml` (or visually in the Web UI under **Compute & VMs → Hosted Edge (NGFW)** at `/compute/hosted-edge`). Choose `runtime: libvirt` (if you enabled the `libvirt` plugin in Step 2) or `runtime: native` for direct QEMU:
 
-<CodeBlock title="/etc/axonwall/virt.yaml (hostedEdge section)" language="yaml" code={`hostedEdge:
+<CodeBlock title="/etc/eluvixos/virt.yaml (hostedEdge section)" language="yaml" code={`hostedEdge:
   enabled: true
   runtime: libvirt                # 'libvirt' (recommended) or 'native' QEMU
   hostname: edge-01
@@ -123,7 +123,7 @@ Configure `hostedEdge` in `/etc/axonwall/virt.yaml` (or visually in the Web UI u
 
 Set Keepalived to `role: backup` watching `trackHostedEdgeIp: 10.0.0.3` so the host stays in `FAULT` while `edge-01` is healthy, and add a DNS host override so `edge-01.axonwall.local` resolves to `10.0.0.3`:
 
-<CodeBlock title="/etc/axonwall/ha.yaml & /etc/axonwall/services.yaml snippets" language="yaml" code={`# /etc/axonwall/ha.yaml
+<CodeBlock title="/etc/eluvixos/ha.yaml & /etc/eluvixos/services.yaml snippets" language="yaml" code={`# /etc/eluvixos/ha.yaml
 ha:
   enabled: true
   nodeRole: master
@@ -140,7 +140,7 @@ ha:
         - 10.0.0.1/24
       trackHostedEdgeIp: 10.0.0.3
 
-# /etc/axonwall/services.yaml (dns section)
+# /etc/eluvixos/services.yaml (dns section)
 dns:
   enabled: true
   hostOverrides:
@@ -149,15 +149,15 @@ dns:
       ip: 10.0.0.3
       description: Hosted Edge UKI NGFW (edge-01)`} />
 
-<Callout type="warning" title="Keep /etc/axonwall/*.yaml Group Permissions Intact">
-If you edit YAML files directly on disk, keep mode `0660` and ownership `axonwall:axonwall-api` so both `axonwall-ui` and `axonwallctl` can read and persist updates seamlessly.
+<Callout type="warning" title="Keep /etc/eluvixos/*.yaml Group Permissions Intact">
+If you edit YAML files directly on disk, keep mode `0660` and ownership `axonwall:axonwall-api` so both `axonwall-ui` and `eluvixctl` can read and persist updates seamlessly.
 </Callout>
 
 ## Step 6: Validate, Apply & Run End-to-End Verification
 
 <CodeBlock title="Apply Bundle, Verify mTLS Enrollment, Run Forwarding Probe & Failover Drill" language="bash" code={`# 1. Validate schemas and apply (Confirm is gated automatically by the br-lan forwarding probe)
-sudo axonwallctl validate
-sudo axonwallctl apply --auto-confirm
+sudo eluvixctl validate
+sudo eluvixctl apply --auto-confirm
 
 # 2. Verify edge-01 VM 100 is running (under libvirt or native QEMU) and holds 10.0.0.1
 sudo virsh -c qemu:///system list --all 2>/dev/null || ps -ef | grep edge-01
@@ -174,9 +174,9 @@ sudo nft list chain inet axonwall forward | head -n 20
 # 5. Run explicit LAN-client netns forwarding probe (ICMP + DNS + HTTP + HTTPS)
 TOK=$(sudo tr -d '\\n' < /run/axonwall/agent.token)
 sudo curl -sS --unix-socket /run/axonwall/agent-api.sock \\
-  -H "X-Axonwall-Agent-Token: $TOK" -X POST http://localhost/v1/diagnostics/forwarding-probe`} />
+  -H "X-EluvixOS-Agent-Token: $TOK" -X POST http://localhost/v1/diagnostics/forwarding-probe`} />
 
 ## Managing & Scaling After Initial Setup
 
-- **Adjust VM 100 or switch runtimes**: Visit **Compute & VMs → Hosted Edge (NGFW)** (`/compute/hosted-edge`) in the Web UI or run `sudo axonwallctl virt migrate-runtime 100 --to=libvirt --dry-run` / `sudo axonwallctl virt migrate-runtime 100 --to=libvirt`.
+- **Adjust VM 100 or switch runtimes**: Visit **Compute & VMs → Hosted Edge (NGFW)** (`/compute/hosted-edge`) in the Web UI or run `sudo eluvixctl virt migrate-runtime 100 --to=libvirt --dry-run` / `sudo eluvixctl virt migrate-runtime 100 --to=libvirt`.
 - **Add dedicated backup Vault & K3s compute/storage hosts**: Proceed to the [Midrange Multi-Host Cluster Guide](/docs/deployment-guides/midrange-cluster).

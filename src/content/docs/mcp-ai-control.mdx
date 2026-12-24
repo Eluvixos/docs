@@ -1,16 +1,16 @@
 # MCP Security AI Server & Guardrailed Tactical Response
 
-Axonwall embeds an opt-in **Model Context Protocol (MCP)** server (`mcp-ai-control`, `defaultEnabled: false`; also included in the `ai-observability` Starter Pack)—available both over JSON-RPC 2.0 `axonwall-mcp` stdio and HTTPS/SSE at `/api/v1/mcp`—so autonomous SOC agents, Antigravity, Claude Code, and the [Eluvix Harness Mesh](/docs/eluvix-ai-router#harnesses) can inspect live telemetry and execute surgical threat containment without ever risking management lockout, shell injection, or unrevoked firewall drift.
+EluvixOS embeds an opt-in **Model Context Protocol (MCP)** server (`mcp-ai-control`, `defaultEnabled: false`; also included in the `ai-observability` Starter Pack)—available both over JSON-RPC 2.0 `axonwall-mcp` stdio and HTTPS/SSE at `/api/v1/mcp`—so autonomous SOC agents, Antigravity, Claude Code, and the [Eluvix Harness Mesh](/docs/eluvix-ai-router#harnesses) can inspect live telemetry and execute surgical threat containment without ever risking management lockout, shell injection, or unrevoked firewall drift.
 
 <a id="kill-switch-auth"></a>
 
 ## 1. Disabled-by-Default Master Kill Switch & Scoped Auth
 
-Giving an AI model access to a perimeter firewall demands fail-closed governance. Both the TypeScript controller (`getMcpServerStatus()`) and the Go kernel daemon (`IsMcpSubsystemEnabled()`) ship **disabled by default (`false`)** in `/var/lib/axonwall/mcp-settings.json`, with an unconditional process-level kill switch via `AXONWALL_DISABLE_MCP=1`.
+Giving an AI model access to a perimeter firewall demands fail-closed governance. Both the TypeScript controller (`getMcpServerStatus()`) and the Go kernel daemon (`IsMcpSubsystemEnabled()`) ship **disabled by default (`false`)** in `/var/lib/eluvixos/mcp-settings.json`, with an unconditional process-level kill switch via `AXONWALL_DISABLE_MCP=1`.
 
 **SHA-256 Hashed Bearer Keys & mTLS Pinning**
 
-API keys follow the format `axw_mcp_<id>_<64hex>`. Plaintext secrets are shown once at mint time; only `secretHashSha256` is persisted in `/var/lib/axonwall/mcp-keys.json`. Each key enforces optional `allowedSourceCidrs`, client TLS certificate SHA-256 pinning (`mtlsCertFingerprintSha256`), and sliding-window `rateLimitPerMinute` / `maxActiveLeases` quotas.
+API keys follow the format `axw_mcp_<id>_<64hex>`. Plaintext secrets are shown once at mint time; only `secretHashSha256` is persisted in `/var/lib/eluvixos/mcp-keys.json`. Each key enforces optional `allowedSourceCidrs`, client TLS certificate SHA-256 pinning (`mtlsCertFingerprintSha256`), and sliding-window `rateLimitPerMinute` / `maxActiveLeases` quotas.
 
 **16 Granular Capability Scopes (5 Duties)**
 
@@ -31,34 +31,34 @@ API keys follow the format `axw_mcp_<id>_<64hex>`. Plaintext secrets are shown o
 - mcp:firewall:write
 - mcp:firewall:apply
 
-<CodeBlock title="Master Kill Switch & Emergency Lease Flush via axonwallctl" language="bash" code={`# Inspect current MCP master switch state, source precedence, and active leases
-axonwallctl mcp status
+<CodeBlock title="Master Kill Switch & Emergency Lease Flush via eluvixctl" language="bash" code={`# Inspect current MCP master switch state, source precedence, and active leases
+eluvixctl mcp status
 
 # Explicitly enable the MCP subsystem (can also be toggled in Web Console at /system/mcp)
-axonwallctl mcp enable
+eluvixctl mcp enable
 
 # Immediately flush all tactical leases without disabling the subsystem
-axonwallctl mcp flush
+eluvixctl mcp flush
 
 # Emergency disable: blocks all stdio + HTTP/SSE calls and flushes every kernel MCP lease
-axonwallctl mcp disable`} />
+eluvixctl mcp disable`} />
 
 <a id="blast-radius"></a>
 
 ## 2. Dual-Layer Blast-Radius & Anti-Lockout Guardrails
 
-Even if an AI agent suffers a prompt injection or hallucination, Axonwall enforces **three independent safety layers**: in TypeScript (`packages/axonwall_lib/src/mcp/index.ts`), in the privileged Go daemon (`apps/axonwalld/engine/mcp_guard.go`), and inside the kernel via accept-first `@mcp_protected_v4` and `@mcp_protected_v6` nftables sets:
+Even if an AI agent suffers a prompt injection or hallucination, EluvixOS enforces **three independent safety layers**: in TypeScript (`packages/axonwall_lib/src/mcp/index.ts`), in the privileged Go daemon (`apps/eluvixd/engine/mcp_guard.go`), and inside the kernel via accept-first `@mcp_protected_v4` and `@mcp_protected_v6` nftables sets:
 
 - **1. Default-Route & Prefix Blast-Radius Cap:** Rejects `0.0.0.0/0` and `::/0` unconditionally, normalizes IPv4-mapped IPv6 bypasses ( `::ffff:0:0/96` ), and enforces per-key minimum CIDR prefix lengths (default `/24` IPv4 and `/64` IPv6).
 - **2. Protocol, Loopback, Multicast & VRRP Immunity:** Hard-protects `127.0.0.0/8` , `169.254.0.0/16` , `224.0.0.0/4` (preserving VRRP `224.0.0.18` ), `::1/128` , `fe80::/10` , and `ff00::/8` .
-- **3. Live Posture & Self-Lockout Protection:** Dynamically merges live OS NIC addresses with `/etc/axonwall/state.json` and `/var/lib/axonwall/state.json` interface IPs, CARP/VRRP VIPs, upstream gateways, HA peers, and the **MCP caller's own active source IP** .
+- **3. Live Posture & Self-Lockout Protection:** Dynamically merges live OS NIC addresses with `/etc/eluvixos/state.json` and `/var/lib/eluvixos/state.json` interface IPs, CARP/VRRP VIPs, upstream gateways, HA peers, and the **MCP caller's own active source IP** .
 - **4. RFC 1918 Toggle & Management Port Shield:** Blocks private East-West ranges ( `10/8` , `172.16/12` , `192.168/16` , `100.64/10` , `fc00::/7` ) unless `allowInternalRFC1918Targets=true` , and forbids blocking, shaping, or redirecting anti-lockout ports `2966` , `22` , and `9876` .
 
 <a id="tactical-leases"></a>
 
 ## 3. Ephemeral TTL-Bound Tactical Leases & Self-Healing Janitor
 
-Tactical AI interventions never mutate `/etc/axonwall/firewall.yaml` or the primary `table inet axonwall` ruleset. Instead, `McpTrafficManager` (`engine/mcp_traffic.go`) compiles an isolated `table inet axonwall_mcp` ruleset, pre-validates every transaction via dry-run `nft -c -f -`, and runs a **10-second background Go janitor** that automatically reaps expired leases (with dirty-state retry if a kernel reload transiently fails):
+Tactical AI interventions never mutate `/etc/eluvixos/firewall.yaml` or the primary `table inet axonwall` ruleset. Instead, `McpTrafficManager` (`engine/mcp_traffic.go`) compiles an isolated `table inet axonwall_mcp` ruleset, pre-validates every transaction via dry-run `nft -c -f -`, and runs a **10-second background Go janitor** that automatically reaps expired leases (with dirty-state retry if a kernel reload transiently fails):
 
 **mcp_blackhole_traffic**
 
@@ -80,13 +80,13 @@ Writes TTL-bounded Unbound RPZ overrides (`/etc/unbound/unbound.conf.d/mcp-sinkh
 
 ## 4. Persistent Rule Proposals & Mandatory Commit-Confirm
 
-When permanent policy hardening is warranted, `mcp_propose_firewall_rule` acquires an exclusive state lockfile, validates the rule against `FirewallRuleSchema`, and stages block/reject rules cleanly ahead of pass rules. If `applyImmediately: true` is requested (requiring `mcp:firewall:apply`), `axonwalld` arms a mandatory **60–600 second Commit-Confirm watchdog** (`confirmTimeoutSeconds`, default `120s`) and returns a unique `jobId`. Unless the agent (or a human operator) confirms reachability via `mcp_confirm_apply` before the timer expires, the daemon automatically rolls the kernel ruleset and YAML state back to last-known-good.
+When permanent policy hardening is warranted, `mcp_propose_firewall_rule` acquires an exclusive state lockfile, validates the rule against `FirewallRuleSchema`, and stages block/reject rules cleanly ahead of pass rules. If `applyImmediately: true` is requested (requiring `mcp:firewall:apply`), `eluvixd` arms a mandatory **60–600 second Commit-Confirm watchdog** (`confirmTimeoutSeconds`, default `120s`) and returns a unique `jobId`. Unless the agent (or a human operator) confirms reachability via `mcp_confirm_apply` before the timer expires, the daemon automatically rolls the kernel ruleset and YAML state back to last-known-good.
 
 <a id="catalog-audit"></a>
 
 ## 5. Complete Catalog (18 Resources & 29 Tools) & Audit Chain
 
-Every mutating tool requires structured `audit` provenance (`reason` &ge; 10 chars, optional `incidentId`, MITRE ATT&CK `mitreTechniqueId` e.g. `T1071.001`, and `confidence`). Every allowed, denied, or failed call is appended under lockfile serialization into `/var/lib/axonwall/mcp-audit.jsonl` with SHA-256 `prevHash` &rarr; `entryHash` chaining verified continuously by `verifyMcpAuditChain()`.
+Every mutating tool requires structured `audit` provenance (`reason` &ge; 10 chars, optional `incidentId`, MITRE ATT&CK `mitreTechniqueId` e.g. `T1071.001`, and `confidence`). Every allowed, denied, or failed call is appended under lockfile serialization into `/var/lib/eluvixos/mcp-audit.jsonl` with SHA-256 `prevHash` &rarr; `entryHash` chaining verified continuously by `verifyMcpAuditChain()`.
 
 | MCP Resource URI (18 Total) | Payload Summary & Read Scope |
 | --- | --- |

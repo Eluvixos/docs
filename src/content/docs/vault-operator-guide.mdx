@@ -1,4 +1,4 @@
-# Axonwall Vault Edition — Operator Guide
+# EluvixOS Vault Edition — Operator Guide
 
 The Vault Edition is a single-purpose appliance: it receives backups over
 S3 and cannot give them up early — not to a compromised backup client, not
@@ -39,20 +39,20 @@ ISO is published. Use the Debian 13 ISO.
 ## First boot
 
 On first boot the vault provisions itself, once, gated by the
-`/etc/axonwall/.vault-firstboot` marker (the marker is removed only after
+`/etc/eluvixos/.vault-firstboot` marker (the marker is removed only after
 provisioning succeeds, so a failed run retries on the next boot):
 
 1. **TLS.** The appliance CA and hub leaf are minted on-box
    (`axonwall-rotate-hub-cert --ensure`); the leaf is renewed by the
    `axonwall-hub-cert-renew.timer`. Clients pin the CA certificate
-   (`/etc/axonwall/certs/ca.crt`), which is stable across leaf renewals —
+   (`/etc/eluvixos/certs/ca.crt`), which is stable across leaf renewals —
    never the leaf.
 2. **Credentials.** `axonwall-vault-provision --write-config` generates the
    two S3 identities with a CSPRNG and writes them atomically, mode 0600:
    `vault-admin` (full S3 admin, stays on the box) and `backup-writer`
    (put-only, the only credential that ever leaves the box).
 3. **Data device.** If `VAULT_DATA_DEVICE` is set in
-   `/etc/axonwall/vault.env`, the dedicated device is used (ZFS
+   `/etc/eluvixos/vault.env`, the dedicated device is used (ZFS
    `vaultdata` pool on Debian, ext4/btrfs on Alpine). A device carrying an
    existing filesystem signature is **refused** unless
    `VAULT_DATA_DEVICE_FORCE=1`. Without a data device, vault data lives
@@ -85,7 +85,7 @@ only one that leaves the box.
 **Writer credential (for backup clients):**
 
 ```
-cat /etc/axonwall/vault-writer.env
+cat /etc/eluvixos/vault-writer.env
 ```
 
 It contains two lines:
@@ -97,12 +97,12 @@ VAULT_WRITER_SECRET_KEY=…
 
 Copy those two values into the client's configuration (Kopia or restic
 below). Copy **only** these two values — never copy
-`/etc/axonwall/seaweedfs-s3.json`, which also contains the admin secret,
-and never copy `/etc/axonwall/vault-admin.env` off the box.
+`/etc/eluvixos/seaweedfs-s3.json`, which also contains the admin secret,
+and never copy `/etc/eluvixos/vault-admin.env` off the box.
 
 **Admin credential (stays on the box):**
 
-`/etc/axonwall/vault-admin.env` (root, 0600) holds
+`/etc/eluvixos/vault-admin.env` (root, 0600) holds
 `VAULT_ADMIN_ACCESS_KEY` / `VAULT_ADMIN_SECRET_KEY`. It is used by the
 vault's own tools over loopback and by the retention change in
 [Retention changes](#retention-changes). It is never given to a backup
@@ -111,7 +111,7 @@ client.
 **CA certificate (for clients):**
 
 ```
-cat /etc/axonwall/certs/ca.crt
+cat /etc/eluvixos/certs/ca.crt
 ```
 
 Copy this to each backup client. It is a public certificate, not a key —
@@ -121,7 +121,7 @@ vault's TLS leaf; do not disable TLS verification.
 **Initial admin password (console / SSH):**
 
 If no administrator password was set at install time, firstboot generated
-a random one and wrote it to `/etc/axonwall/initial-admin-password`
+a random one and wrote it to `/etc/eluvixos/initial-admin-password`
 (root, 0600). It is also the initial **root** password. Read it from the
 console, log in, and change it immediately — the console prompts for a
 change on first login. Do not leave the generated password in place.
@@ -206,15 +206,15 @@ GetObjectLegalHold, and the multipart-upload actions — plus
 ## Retention changes (admin-only, on-box)
 
 The bucket default retention is set at provisioning time from
-`VAULT_RETENTION_DAYS` in `/etc/axonwall/vault.env` (default 30). Two
+`VAULT_RETENTION_DAYS` in `/etc/eluvixos/vault.env` (default 30). Two
 cases:
 
 **Before first write** (the clean path): set the value in
-`/etc/axonwall/vault.env` before firstboot runs, or before re-running
+`/etc/eluvixos/vault.env` before firstboot runs, or before re-running
 provisioning on a fresh vault:
 
 ```
-# /etc/axonwall/vault.env
+# /etc/eluvixos/vault.env
 VAULT_RETENTION_DAYS=90
 ```
 
@@ -222,19 +222,19 @@ VAULT_RETENTION_DAYS=90
 overwrite an existing, different default retention — changing it is a
 conscious admin act, not a routine one. Raise it with the admin
 credential via the S3 API, then record the same value in
-`/etc/axonwall/vault.env` so the recorded intent matches the bucket.
+`/etc/eluvixos/vault.env` so the recorded intent matches the bucket.
 From the vault (install the AWS CLI there first, `apt install awscli`,
 so the admin credential never leaves the box):
 
 ```
-. /etc/axonwall/vault-admin.env
+. /etc/eluvixos/vault-admin.env
 AWS_ACCESS_KEY_ID="$VAULT_ADMIN_ACCESS_KEY" \
 AWS_SECRET_ACCESS_KEY="$VAULT_ADMIN_SECRET_KEY" \
 aws s3api put-object-lock-configuration \
   --bucket backups \
   --object-lock-configuration '{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":90}}}' \
   --endpoint-url https://127.0.0.1:8333 \
-  --ca-bundle /etc/axonwall/certs/ca.crt
+  --ca-bundle /etc/eluvixos/certs/ca.crt
 ```
 
 Verify with `axonwall-vault-status` — it prints the bucket's current
@@ -291,7 +291,7 @@ copy of your data on an unprotected filesystem.
   dates both depend on the clock — if clients start failing with
   signature errors, check the clock first (`axonwall-vault-status`
   prints the current UTC time).
-- **Disk:** vault data lives in `/var/lib/axonwall/vault` (on the
+- **Disk:** vault data lives in `/var/lib/eluvixos/vault` (on the
   dedicated device if one was configured). Watch free space: a vault
   that fills up stops accepting writes, and locked versions cannot be
   deleted early to make room. Plan capacity for retention period ×
@@ -325,14 +325,14 @@ failure at the same time.
 | Item | Value |
 | --- | --- |
 | S3 endpoint | `https://<vault>:8333` (TLS, appliance-CA leaf) |
-| Bucket | `backups` (default; `VAULT_BUCKET` in `/etc/axonwall/vault.env`) |
+| Bucket | `backups` (default; `VAULT_BUCKET` in `/etc/eluvixos/vault.env`) |
 | Region | `us-east-1` |
 | Default retention | Compliance, 30 days (`VAULT_RETENTION_DAYS`) |
-| Writer credential | `/etc/axonwall/vault-writer.env` (root, 0600) — the only credential that leaves the box |
-| Admin credential | `/etc/axonwall/vault-admin.env` (root, 0600) — stays on the box |
-| CA certificate | `/etc/axonwall/certs/ca.crt` (pin this; the leaf renews) |
-| S3 identity config | `/etc/axonwall/seaweedfs-s3.json` (root:axonwall-vault, 0640) — never copy off the box |
-| Data directory | `/var/lib/axonwall/vault` (0750, axonwall-vault) |
-| Operator knobs | `/etc/axonwall/vault.env` (`VAULT_BUCKET`, `VAULT_RETENTION_DAYS`, `VAULT_DATA_DEVICE`, `VAULT_DATA_DEVICE_FORCE`, `VAULT_DATA_FS` on Alpine) |
+| Writer credential | `/etc/eluvixos/vault-writer.env` (root, 0600) — the only credential that leaves the box |
+| Admin credential | `/etc/eluvixos/vault-admin.env` (root, 0600) — stays on the box |
+| CA certificate | `/etc/eluvixos/certs/ca.crt` (pin this; the leaf renews) |
+| S3 identity config | `/etc/eluvixos/seaweedfs-s3.json` (root:axonwall-vault, 0640) — never copy off the box |
+| Data directory | `/var/lib/eluvixos/vault` (0750, axonwall-vault) |
+| Operator knobs | `/etc/eluvixos/vault.env` (`VAULT_BUCKET`, `VAULT_RETENTION_DAYS`, `VAULT_DATA_DEVICE`, `VAULT_DATA_DEVICE_FORCE`, `VAULT_DATA_FS` on Alpine) |
 | Firewall | `/etc/nftables.conf` — default-deny input; only SSH (22) and S3 (8333) admitted |
 | Status / verify | `axonwall-vault-status`, `axonwall-vault-provision --verify` |

@@ -1,9 +1,9 @@
-# Axonwall Mini EFI Edge NGFW on Proxmox VE (Controlled by an Internal Full Axonwall Hub VM)
+# EluvixOS Mini EFI Edge NGFW on Proxmox VE (Controlled by an Internal Full EluvixOS Hub VM)
 
 This step-by-step guide deploys a **disaggregated two-VM security architecture** on a single Proxmox VE hypervisor:
 
 1. **VM 100 (`axonwall-edge-01` — Super-Slim Mini EFI Edge NGFW UKI)**: A ~6.4 MB monolithic Linux 6.12 LTS UEFI Unified Kernel Image (`axonwall-edge-sku-vm-virtio.efi`) running a statically compiled Go PID 1 binary (`/init`) **100% in RAM**. It has **zero shell** (`/bin/sh`), **zero SSH daemon**, **`CONFIG_MODULES=n`** (structural LKM rootkit immunity), zero runtime disk writes, and owns the untrusted WAN perimeter (`vmbr0`) while providing LAN NAT + `nf_flowtable` fastpath forwarding to `vmbr1`.
-2. **VM 101 (`axonwall-hub-01` — Internal Full Axonwall VM)**: A full Axonwall Debian 13 appliance running **strictly behind the firewall on `vmbr1`** (`10.10.0.2/24`, **no WAN NIC, no public IP address**). It serves the Next.js Web Console, Fleet Controller (`wss://10.10.0.2:2966/ws/satellite`), Kea DHCPv4, Unbound DNS, ZFS NAS, Vigilante SOAR, and Threat Harvester—pushing atomic `nftables`, interface, route, and WireGuard rulesets out to `edge-ngfw-01` over mutually authenticated TLS (mTLS) WebSockets (`EDGE_FLOW_BATCH` telemetry upstream).
+2. **VM 101 (`axonwall-hub-01` — Internal Full EluvixOS VM)**: A full EluvixOS Debian 13 appliance running **strictly behind the firewall on `vmbr1`** (`10.10.0.2/24`, **no WAN NIC, no public IP address**). It serves the Next.js Web Console, Fleet Controller (`wss://10.10.0.2:2966/ws/satellite`), Kea DHCPv4, Unbound DNS, ZFS NAS, Vigilante SOAR, and Threat Harvester—pushing atomic `nftables`, interface, route, and WireGuard rulesets out to `edge-ngfw-01` over mutually authenticated TLS (mTLS) WebSockets (`EDGE_FLOW_BATCH` telemetry upstream).
 
 ---
 
@@ -16,7 +16,7 @@ flowchart LR
   EDGE -->|"net1 / eth1: 10.10.0.1/24 (LAN GW)"| VMBR1["vmbr1 (Internal LAN Bridge)"]
   VMBR1 --- PVE["Proxmox VE Host\n10.10.0.10/24 (GW 10.10.0.1)"]
   VMBR1 --- CLIENTS["Physical Switch / LAN Clients\nDHCP via Kea • GW 10.10.0.1"]
-  VMBR1 ---|"eth0: 10.10.0.2/24 (No Public IP)"| HUB["VM 101: axonwall-hub-01\nFull Axonwall Control Plane\nController :2966 • Kea • Unbound • Vigilante"]
+  VMBR1 ---|"eth0: 10.10.0.2/24 (No Public IP)"| HUB["VM 101: axonwall-hub-01\nFull EluvixOS Control Plane\nController :2966 • Kea • Unbound • Vigilante"]
   EDGE <-->|"mTLS WebSocket (wss://10.10.0.2:2966/ws/satellite)\nDown: SYNC_NFTABLES / INTERFACES / ROUTES\nUp: EDGE_FLOW_BATCH + Firewall Logs"| HUB
 ```
 
@@ -129,11 +129,11 @@ apt-get update && apt-get install -y dosfstools util-linux qemu-utils
 
 ---
 
-## Step 2: Stage or Build the Axonwall Artifacts
+## Step 2: Stage or Build the EluvixOS Artifacts
 
 You need two artifacts on the Proxmox host:
 1. **`axonwall-edge-sku-vm-virtio.efi`** — Single-file UEFI Unified Kernel Image (~6.4 MB) for **VM 100**.
-2. **`axonwall-debian13-amd64-cloud.qcow2`** (or `axonwall-debian13-amd64.iso`) — Full Axonwall appliance image for **VM 101**.
+2. **`axonwall-debian13-amd64-cloud.qcow2`** (or `axonwall-debian13-amd64.iso`) — Full EluvixOS appliance image for **VM 101**.
 
 ### Option 2A: Download Official Release Artifacts on Proxmox
 
@@ -142,7 +142,7 @@ mkdir -p /var/lib/vz/template/iso /var/lib/vz/snippets
 cd /tmp
 
 # Replace <TAG> with your target release tag (e.g. v0.11.71 or rolling-latest)
-REL_BASE="https://github.com/axonwall/axonwall/releases/download/<TAG>"
+REL_BASE="https://github.com/Eluvixos/eluvixos/releases/download/<TAG>"
 curl -fsSLO "${REL_BASE}/axonwall-edge-sku-vm-virtio.efi"
 curl -fsSLO "${REL_BASE}/axonwall-edge-sku-vm-virtio.efi.sha256"
 curl -fsSLO "${REL_BASE}/axonwall-debian13-amd64-cloud.qcow2"
@@ -159,7 +159,7 @@ sha256sum -c axonwall-debian13-amd64-cloud.qcow2.sha256
 # 1. Build the ~6.4 MB Mini EFI Edge UKI (KVM/Proxmox VirtIO profile)
 ./packaging/edge-uki/build-edge-uki.sh --sku sku-vm-virtio --mode full-uki
 
-# 2. Build the Full Axonwall Cloud QCOW2 image (requires live-build rootfs build)
+# 2. Build the Full EluvixOS Cloud QCOW2 image (requires live-build rootfs build)
 sudo ./packaging/cloud-image/build-qcow2.sh
 
 # Copy outputs to your Proxmox VE host /tmp/ directory:
@@ -171,7 +171,7 @@ scp \
 
 ---
 
-## Step 3: Deploy & Configure VM 101 (`axonwall-hub-01` — Internal Full Axonwall VM)
+## Step 3: Deploy & Configure VM 101 (`axonwall-hub-01` — Internal Full EluvixOS VM)
 
 Deploy **VM 101 (`axonwall-hub-01`) first** so you can initialize its Hub PKI, ZTP token, DHCP/DNS services, and Fleet registry before booting the Mini Edge VM.
 
@@ -199,7 +199,7 @@ qm create 101 \
   --onboot 1 \
   --startup "order=2,up=10"
 
-# Import Full Axonwall QCOW2 into VM 101 and expand root/data disk
+# Import Full EluvixOS QCOW2 into VM 101 and expand root/data disk
 qm importdisk 101 /tmp/axonwall-debian13-amd64-cloud.qcow2 "${STORAGE}" --format raw
 qm set 101 --scsi0 "${STORAGE}:vm-101-disk-1,discard=on,iothread=1"
 qm disk resize 101 scsi0 +32G
@@ -222,14 +222,14 @@ Monitor firstboot until login prompt (`Ctrl+O` exits `qm terminal`):
 qm terminal 101
 ```
 
-### 3.2 Configure VM 101 as an Internal LAN-Only Hub (`/etc/axonwall/*.yaml`)
+### 3.2 Configure VM 101 as an Internal LAN-Only Hub (`/etc/eluvixos/*.yaml`)
 
 Log into `axonwall-hub-01` via `qm terminal 101` or `ssh admin@10.10.0.2` and configure the declarative YAML files so `axonwall-hub-01` **never configures a WAN interface**, maintains `10.10.0.2/24` with gateway `10.10.0.1` on `eth0` (`role: lan`), and runs Kea DHCPv4 + Unbound DNS for LAN clients.
 
-1. **`/etc/axonwall/system.yaml`**:
+1. **`/etc/eluvixos/system.yaml`**:
 
 ```bash
-sudo tee /etc/axonwall/system.yaml >/dev/null <<'EOF'
+sudo tee /etc/eluvixos/system.yaml >/dev/null <<'EOF'
 system:
   hostname: axonwall-hub-01
   domain: local
@@ -248,10 +248,10 @@ EOF
 `antiLockout` keeps TCP ports `80, 443, 22, 3000, 2966` reachable on the `lan` (`eth0`) interface (`10.10.0.2`) so `edge-ngfw-01` (`10.10.0.1`), the Proxmox host (`10.10.0.10`), and LAN admins can reach the Web Console (`:2966`) and WebSocket controller (`:2966`) while default-deny `nftables` still protects `axonwall-hub-01`.
 </Callout>
 
-2. **`/etc/axonwall/interfaces.yaml`**:
+2. **`/etc/eluvixos/interfaces.yaml`**:
 
 ```bash
-sudo tee /etc/axonwall/interfaces.yaml >/dev/null <<'EOF'
+sudo tee /etc/eluvixos/interfaces.yaml >/dev/null <<'EOF'
 interfaces:
   - name: lan
     device: eth0
@@ -266,13 +266,13 @@ EOF
 ```
 
 <Callout type="caution" title="Caution">
-Do **not** put a `0.0.0.0/0` default route inside `/etc/axonwall/routing.yaml` on `axonwall-hub-01`. The Hub forwards `routing.yaml` static routes down to `edge-ngfw-01` via `SYNC_ROUTES`, and pushing `0.0.0.0/0 via 10.10.0.1` to the Edge VM itself (`10.10.0.1`) would overwrite its ISP default route. Setting `ipv4Gateway: 10.10.0.1` in `interfaces.yaml` configures `axonwall-hub-01`'s own gateway in `/etc/network/interfaces` cleanly.
+Do **not** put a `0.0.0.0/0` default route inside `/etc/eluvixos/routing.yaml` on `axonwall-hub-01`. The Hub forwards `routing.yaml` static routes down to `edge-ngfw-01` via `SYNC_ROUTES`, and pushing `0.0.0.0/0 via 10.10.0.1` to the Edge VM itself (`10.10.0.1`) would overwrite its ISP default route. Setting `ipv4Gateway: 10.10.0.1` in `interfaces.yaml` configures `axonwall-hub-01`'s own gateway in `/etc/network/interfaces` cleanly.
 </Callout>
 
-3. **`/etc/axonwall/services.yaml`** (Kea DHCPv4 + Unbound DNS advertising `10.10.0.1` as client default gateway and `10.10.0.2` as DNS):
+3. **`/etc/eluvixos/services.yaml`** (Kea DHCPv4 + Unbound DNS advertising `10.10.0.1` as client default gateway and `10.10.0.2` as DNS):
 
 ```bash
-sudo tee /etc/axonwall/services.yaml >/dev/null <<'EOF'
+sudo tee /etc/eluvixos/services.yaml >/dev/null <<'EOF'
 dhcp:
   enabled: true
   subnets:
@@ -294,10 +294,10 @@ dns:
 EOF
 ```
 
-4. **`/etc/axonwall/ha.yaml`** (Fleet Controller registry for `edge-ngfw-01`):
+4. **`/etc/eluvixos/ha.yaml`** (Fleet Controller registry for `edge-ngfw-01`):
 
 ```bash
-sudo tee /etc/axonwall/ha.yaml >/dev/null <<'EOF'
+sudo tee /etc/eluvixos/ha.yaml >/dev/null <<'EOF'
 fleet:
   enabled: true
   listenPort: 2966
@@ -329,9 +329,9 @@ EOF
 5. **Validate and apply on `axonwall-hub-01`**:
 
 ```bash
-sudo touch /etc/axonwall/.interfaces_configured
-sudo axonwallctl validate
-sudo axonwallctl apply --no-confirm
+sudo touch /etc/eluvixos/.interfaces_configured
+sudo eluvixctl validate
+sudo eluvixctl apply --no-confirm
 
 # Ensure eth0 and its default route through VM 100 (10.10.0.1) are active
 sudo ip addr replace 10.10.0.2/24 dev eth0
@@ -345,8 +345,8 @@ ip route show
 ## Step 4: Issue mTLS Client Credentials & Extract Hub ZTP Token (`VM 101`)
 
 `axonwall-controller` (`apps/axonwall-controller/src/index.ts`) enforces **two-layer authentication** on `wss://<hub>:2966/ws/satellite`:
-1. The shared secret header `X-Axonwall-ZTP-Token` matching `AXONWALL_ZTP_TOKEN` in `/etc/axonwall/controller.env`.
-2. A valid client TLS certificate signed by `/etc/axonwall/certs/ca.crt` whenever an Appliance/Operator CA is present (which `axonwall-rotate-hub-cert --ensure` creates automatically on first boot).
+1. The shared secret header `X-EluvixOS-ZTP-Token` matching `AXONWALL_ZTP_TOKEN` in `/etc/eluvixos/controller.env`.
+2. A valid client TLS certificate signed by `/etc/eluvixos/certs/ca.crt` whenever an Appliance/Operator CA is present (which `axonwall-rotate-hub-cert --ensure` creates automatically on first boot).
 
 Run the following on **`axonwall-hub-01` (`VM 101`)**:
 
@@ -356,11 +356,11 @@ If firstboot ran before `10.10.0.2` was assigned, rotate the CA-signed leaf cert
 
 ```bash
 # Check existing SANs on hub.crt:
-sudo openssl x509 -in /etc/axonwall/certs/hub.crt -noout -ext subjectAltName
+sudo openssl x509 -in /etc/eluvixos/certs/hub.crt -noout -ext subjectAltName
 
 # If IP Address:10.10.0.2 is missing, re-issue the leaf signed by ca.crt and restart controller:
 sudo axonwall-rotate-hub-cert
-sudo openssl x509 -in /etc/axonwall/certs/hub.crt -noout -ext subjectAltName
+sudo openssl x509 -in /etc/eluvixos/certs/hub.crt -noout -ext subjectAltName
 ```
 
 ### 4.2 Mint an mTLS Client Certificate for `edge-ngfw-01`
@@ -372,7 +372,7 @@ sudo chmod 0700 /root/edge-mtls
 sudo openssl req -new -newkey rsa:2048 -nodes \
   -keyout /root/edge-mtls/satellite.key \
   -out /root/edge-mtls/satellite.csr \
-  -subj "/O=Axonwall/OU=Satellite/CN=edge-ngfw-01"
+  -subj "/O=EluvixOS/OU=Satellite/CN=edge-ngfw-01"
 
 cat <<'EOF' | sudo tee /root/edge-mtls/sat.ext >/dev/null
 authorityKeyIdentifier=keyid,issuer
@@ -384,8 +384,8 @@ EOF
 
 sudo openssl x509 -req \
   -in /root/edge-mtls/satellite.csr \
-  -CA /etc/axonwall/certs/ca.crt \
-  -CAkey /etc/axonwall/certs/ca.key \
+  -CA /etc/eluvixos/certs/ca.crt \
+  -CAkey /etc/eluvixos/certs/ca.key \
   -CAcreateserial \
   -out /root/edge-mtls/satellite.crt \
   -days 825 -sha256 \
@@ -396,14 +396,14 @@ sudo chmod 0600 /root/edge-mtls/satellite.key
 sudo chmod 0644 /root/edge-mtls/satellite.crt
 
 # Verify client cert chains cleanly to the Hub CA:
-sudo openssl verify -CAfile /etc/axonwall/certs/ca.crt /root/edge-mtls/satellite.crt
+sudo openssl verify -CAfile /etc/eluvixos/certs/ca.crt /root/edge-mtls/satellite.crt
 ```
 
 ### 4.3 Print the Values Needed for VM 100's Cloud-Init `user-data`
 
 ```bash
 # 1. Shared ZTP enrollment token:
-sudo grep '^AXONWALL_ZTP_TOKEN=' /etc/axonwall/controller.env
+sudo grep '^AXONWALL_ZTP_TOKEN=' /etc/eluvixos/controller.env
 
 # 2. Copy ca.crt + satellite.crt + satellite.key safely over to Proxmox (/tmp/edge-mtls/):
 ```
@@ -412,11 +412,11 @@ From the **Proxmox VE host**, pull those files over LAN (or paste them directly)
 
 ```bash
 mkdir -p /root/edge-mtls && chmod 0700 /root/edge-mtls
-scp admin@10.10.0.2:/etc/axonwall/certs/ca.crt /root/edge-mtls/ca.crt
+scp admin@10.10.0.2:/etc/eluvixos/certs/ca.crt /root/edge-mtls/ca.crt
 # If satellite.crt/.key are in /root/edge-mtls on VM 101, copy them as admin after chmod or ssh root:
 ssh admin@10.10.0.2 "sudo cat /root/edge-mtls/satellite.crt" > /root/edge-mtls/satellite.crt
 ssh admin@10.10.0.2 "sudo cat /root/edge-mtls/satellite.key" > /root/edge-mtls/satellite.key
-ssh admin@10.10.0.2 "sudo grep '^AXONWALL_ZTP_TOKEN=' /etc/axonwall/controller.env | cut -d= -f2-" > /root/edge-mtls/ztp.token
+ssh admin@10.10.0.2 "sudo grep '^AXONWALL_ZTP_TOKEN=' /etc/eluvixos/controller.env | cut -d= -f2-" > /root/edge-mtls/ztp.token
 chmod 0600 /root/edge-mtls/satellite.key /root/edge-mtls/ztp.token
 ```
 
@@ -425,7 +425,7 @@ chmod 0600 /root/edge-mtls/satellite.key /root/edge-mtls/ztp.token
 ## Step 5: Generate the Autonomous Cloud-Init `user-data` Snippet on Proxmox
 
 Generate `/var/lib/vz/snippets/axonwall-edge-01-userdata.yaml` on the Proxmox host. Notice two key architectural features:
-- All mTLS material (`ca_cert`, `client_cert`, `client_key`) and the ZTP token are embedded directly into Cloud-Init, which PID 1 writes to tmpfs RAM (`/etc/axonwall/certs/`).
+- All mTLS material (`ca_cert`, `client_cert`, `client_key`) and the ZTP token are embedded directly into Cloud-Init, which PID 1 writes to tmpfs RAM (`/etc/eluvixos/certs/`).
 - `write_files` provisions a **survivable baseline router ruleset** at `/etc/nftables.conf` so LAN hosts (`vmbr1`, including `axonwall-hub-01` and Proxmox) still route cleanly to the internet even during a Hub VM reboot. Once `edge-ngfw-01` connects to `wss://10.10.0.2:2966/ws/satellite`, the Hub replaces it with the full compiled `nf_flowtable` + blocklist + log ruleset via `SYNC_NFTABLES`.
 
 Run this generator directly on your **Proxmox VE host**:
@@ -627,7 +627,7 @@ qm terminal 100
 
 Within **< 2 seconds**, look for these JSON log markers on the serial console (press `Ctrl+O` to detach):
 
-- `"Bootstrapping Axonwall Super-Slim Edge NGFW as PID 1 (/init)..."`
+- `"Bootstrapping EluvixOS Super-Slim Edge NGFW as PID 1 (/init)..."`
 - `"Applied hardened kernel sysctls"`
 - `"Applied autonomous Cloud-Init seed configuration"` *(shows `"source": "nocloud:block:/dev/sr0(iso9660)"` for Method A, or `"qemu-fw-cfg"` for Method B)*
 - `"Loading Cloud-Init baseline router nftables ruleset from /etc/nftables.conf"`
@@ -655,9 +655,9 @@ Open the Hub Web Console from any LAN client or Proxmox jump host at `https://10
 
 ```bash
 # On axonwall-hub-01 (VM 101):
-ZTP_TOKEN="$(sudo grep '^AXONWALL_ZTP_TOKEN=' /etc/axonwall/controller.env | cut -d= -f2-)"
-curl -sk --cacert /etc/axonwall/certs/ca.crt \
-  -H "X-Axonwall-ZTP-Token: ${ZTP_TOKEN}" \
+ZTP_TOKEN="$(sudo grep '^AXONWALL_ZTP_TOKEN=' /etc/eluvixos/controller.env | cut -d= -f2-)"
+curl -sk --cacert /etc/eluvixos/certs/ca.crt \
+  -H "X-EluvixOS-ZTP-Token: ${ZTP_TOKEN}" \
   https://127.0.0.1:2966/api/v1/fleet/satellites | jq .
 ```
 
@@ -673,7 +673,7 @@ Confirm:
 
 ### 8.1 Publish Internal Services via Edge DNAT (`portForwards`)
 
-Never expose `axonwall-hub-01` `:2966` or Proxmox `:8006` directly on WAN. To publish an internal reverse proxy or service (e.g. `10.10.0.20:443`), edit `/etc/axonwall/ha.yaml` on `VM 101` under `edge-ngfw-01`:
+Never expose `axonwall-hub-01` `:2966` or Proxmox `:8006` directly on WAN. To publish an internal reverse proxy or service (e.g. `10.10.0.20:443`), edit `/etc/eluvixos/ha.yaml` on `VM 101` under `edge-ngfw-01`:
 
 ```yaml
 fleet:
@@ -700,12 +700,12 @@ fleet:
 Apply on `VM 101`:
 
 ```bash
-sudo axonwallctl validate && sudo axonwallctl apply --no-confirm
+sudo eluvixctl validate && sudo eluvixctl apply --no-confirm
 ```
 
 ### 8.2 Add Isolated 802.1Q VLAN Zones Over `vmbr1` (`zones:`)
 
-Because Step 1 enabled `bridge-vlan-aware yes` on `vmbr1`, you can trunk IoT (`VID 40`) and Guest (`VID 50`) VLANs over `net1` (`eth1`) without adding extra virtual NICs to `VM 100`! Add `zones:` under `edge-ngfw-01` in `/etc/axonwall/ha.yaml` on `VM 101`:
+Because Step 1 enabled `bridge-vlan-aware yes` on `vmbr1`, you can trunk IoT (`VID 40`) and Guest (`VID 50`) VLANs over `net1` (`eth1`) without adding extra virtual NICs to `VM 100`! Add `zones:` under `edge-ngfw-01` in `/etc/eluvixos/ha.yaml` on `VM 101`:
 
 ```yaml
       zones:
@@ -723,7 +723,7 @@ Because Step 1 enabled `bridge-vlan-aware yes` on `vmbr1`, you can trunk IoT (`V
           allowInternet: true
 ```
 
-When applied (`sudo axonwallctl apply --no-confirm`), the Hub pushes `SYNC_INTERFACES` (`eth1.40`, `eth1.50`) and updated isolation `SYNC_NFTABLES` rules directly to `edge-ngfw-01`.
+When applied (`sudo eluvixctl apply --no-confirm`), the Hub pushes `SYNC_INTERFACES` (`eth1.40`, `eth1.50`) and updated isolation `SYNC_NFTABLES` rules directly to `edge-ngfw-01`.
 
 ### 8.3 Upgrade the Mini EFI Edge UKI in < 2 Seconds
 
@@ -733,7 +733,7 @@ Because `VM 100` stores zero state on disk, upgrades simply swap the immutable U
 
 ### 8.4 Offload Edge Telemetry to a Central K3s/Analytics Host (`v0.16.2+`)
 
-Leave heavy NetFlow/ClickHouse/VictoriaMetrics storage off latency-critical routers by setting `observability.offload` in `/etc/axonwall/system.yaml` and `netflow.mode: exporter` on the Hub/full appliance (or streaming Satellite `TELEMETRY_REPORT` + `EDGE_FLOW_BATCH` messages directly through `axonwall-controller`). Mint scoped `axw_svc_*` service tokens on the central Hub under **Reporting → Observability (`/reporting/observability`)** so edge gateways push flows, Prometheus Remote-Write metrics, and VictoriaLogs records over WireGuard without holding admin credentials.
+Leave heavy NetFlow/ClickHouse/VictoriaMetrics storage off latency-critical routers by setting `observability.offload` in `/etc/eluvixos/system.yaml` and `netflow.mode: exporter` on the Hub/full appliance (or streaming Satellite `TELEMETRY_REPORT` + `EDGE_FLOW_BATCH` messages directly through `axonwall-controller`). Mint scoped `axw_svc_*` service tokens on the central Hub under **Reporting → Observability (`/reporting/observability`)** so edge gateways push flows, Prometheus Remote-Write metrics, and VictoriaLogs records over WireGuard without holding admin credentials.
 
 ---
 
@@ -743,7 +743,7 @@ Leave heavy NetFlow/ClickHouse/VictoriaMetrics storage off latency-critical rout
 | :--- | :--- | :--- |
 | `missing ZTP parameters` + PID 1 halts | Cloud-Init drive attached on `ide2` (`# CONFIG_ATA is not set` in `sku-vm-virtio.config`). | Remove `ide2`, reattach on **`--scsi1 local-lvm:cloudinit`** (`--scsihw virtio-scsi-single`). |
 | UEFI shell / `Access Denied` on boot | OVMF Secure Boot enrolled default Microsoft keys (`pre-enrolled-keys=1`). | Recreate `efidisk0` with **`pre-enrolled-keys=0`** (or sign `.efi` with your enrolled custom key). |
-| `401 Unauthorized` on `/ws/satellite` | `token:` in Cloud-Init `user-data` does not match `AXONWALL_ZTP_TOKEN` on `VM 101`. | Copy exact token from `/etc/axonwall/controller.env` on `VM 101` into `user-data` and reboot `VM 100`. |
-| `403 Forbidden: unauthorized client TLS certificate` | `client_cert`/`client_key` missing in `user-data` or not signed by `ca.crt` on `VM 101`. | Mint `satellite.crt`/`satellite.key` from `/etc/axonwall/certs/ca.{crt,key}` (Step 4.2) and verify with `openssl verify`. |
+| `401 Unauthorized` on `/ws/satellite` | `token:` in Cloud-Init `user-data` does not match `AXONWALL_ZTP_TOKEN` on `VM 101`. | Copy exact token from `/etc/eluvixos/controller.env` on `VM 101` into `user-data` and reboot `VM 100`. |
+| `403 Forbidden: unauthorized client TLS certificate` | `client_cert`/`client_key` missing in `user-data` or not signed by `ca.crt` on `VM 101`. | Mint `satellite.crt`/`satellite.key` from `/etc/eluvixos/certs/ca.{crt,key}` (Step 4.2) and verify with `openssl verify`. |
 | `x509: cannot validate certificate for 10.10.0.2` | `hub.crt` on `VM 101` was minted before `10.10.0.2` was assigned to `eth0`. | Run `sudo axonwall-rotate-hub-cert` on `VM 101` after `10.10.0.2` is up. |
 | WAN/LAN swapped inside `VM 100` | `net0` and `net1` bridged backwards. | Ensure `net0` = `vmbr0` (WAN -> `eth0`) and `net1` = `vmbr1` (LAN -> `eth1`). |

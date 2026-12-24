@@ -3,9 +3,9 @@ import { canonicalDocsUrl } from '@/lib/canonical';
 import Guide from '@/content/docs/custom-plugin-repos.mdx';
 
 export const metadata: Metadata = {
-  title: 'Custom plugin repos | Axonwall Documentation',
+  title: 'Custom plugin repos | EluvixOS Documentation',
   description:
-    'Build and publish your own Axonwall plugin repo: the worked example, the authoring guide, and the specification — plus the status of appliance-side registration.',
+    'Build and publish your own EluvixOS plugin repo: the worked example, the authoring guide, and the specification — plus the status of appliance-side registration.',
   alternates: { canonical: canonicalDocsUrl('/custom-plugin-repos') },
 };
 

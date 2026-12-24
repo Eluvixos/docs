@@ -1,16 +1,16 @@
 # Neovim Super Configurator, axonwall-tui & CLI Reference
 
-Axonwall treats the command line as a first-class cockpit. Connect over SSH or serial console to drive the 14-domain **Neovim Super Configurator** (`axonwall-config`), the standalone 11-tab **Axonwall TUI & NastyMap Simulator** (`axonwall-tui`), the declarative `axonwallctl` CLI, and a pre-tuned **Oh My Zsh + Starship** workstation.
+EluvixOS treats the command line as a first-class cockpit. Connect over SSH or serial console to drive the 14-domain **Neovim Super Configurator** (`axonwall-config`), the standalone 11-tab **EluvixOS TUI & NastyMap Simulator** (`axonwall-tui`), the declarative `eluvixctl` CLI, and a pre-tuned **Oh My Zsh + Starship** workstation.
 
 <a id="neovim-super-configurator"></a>
 
 ## 1. Neovim Super Configurator (`axonwall-config`) — All 14 YAML Domains
 
-`axonwall-config` (also accessible via `axonwallctl config [domain]`) launches an isolated Neovim Lua workspace mapping 1:1 to all **14 canonical YAML domain files** in `/etc/axonwall/`, pairing structured multi-pane navigation with live diff and schema drawers:
+`axonwall-config` (also accessible via `eluvixctl config [domain]`) launches an isolated Neovim Lua workspace mapping 1:1 to all **14 canonical YAML domain files** in `/etc/eluvixos/`, pairing structured multi-pane navigation with live diff and schema drawers:
 
 <CodeBlock title="Neovim Super Configurator 14-Domain TUI Layout (axonwall-config)" language="text" code={`+------------------------+------------------------------------------------------------+
 |  14 AXONWALL DOMAINS   |  [8] ha.yaml — High Availability & Fleet Satellites        |
-|                        |  Path: /etc/axonwall/ha.yaml                    [MODIFIED] |
+|                        |  Path: /etc/eluvixos/ha.yaml                    [MODIFIED] |
 |  1. system             |------------------------------------------------------------|
 |  2. interfaces         |  ha:                                                       |
 |  3. firewall           |    enabled: true                                           |
@@ -33,8 +33,8 @@ Axonwall treats the command line as a first-class cockpit. Connect over SSH or s
 - `j` / `k` (in sidebar): Navigate across the 14 canonical YAML domains
 - `<C-d>` : Toggle live structural unified diff drawer against committed state
 - `<C-y>` : Toggle compiled YAML / Zod schema reference drawer
-- `<C-s>` or `:AxonSave` : Validate schema and write domain file to `/etc/axonwall/*.yaml`
-- `:AxonApply` : Trigger `axonwallctl apply` with 120s Commit-Confirm safety
+- `<C-s>` or `:AxonSave` : Validate schema and write domain file to `/etc/eluvixos/*.yaml`
+- `:AxonApply` : Trigger `eluvixctl apply` with 120s Commit-Confirm safety
 
 ### Direct Jump to Any of the 14 Domains
 
@@ -58,7 +58,7 @@ axonwall-config netflow      # NetFlow/IPFIX/sFlow collector, ClickHouse & basel
 
 ## 2. Standalone 11-Tab TUI & NastyMap Simulator (`axonwall-tui`)
 
-Launch the standalone `axonwall-tui` binary to open Axonwall's real-time terminal cockpit across **11 top-level tabs**, including the interactive **NastyMap** topology & dry-run packet path simulator:
+Launch the standalone `axonwall-tui` binary to open EluvixOS's real-time terminal cockpit across **11 top-level tabs**, including the interactive **NastyMap** topology & dry-run packet path simulator:
 
 **11 Top-Level Tabs in axonwall-tui**
 
@@ -94,55 +94,55 @@ axonwall-tui --nastymap
 axonwall-tui --tab firewall
 axonwall-tui --readonly`} />
 
-<a id="axonwallctl-reference"></a>
+<a id="eluvixctl-reference"></a>
 
-## 3. Complete `axonwallctl` Subcommand Reference
+## 3. Complete `eluvixctl` Subcommand Reference
 
-<CodeBlock title="axonwallctl Control-Plane CLI Commands" language="bash" code={`axonwallctl status                         # Daemon health, boot slot/BE, active roles, pending timer
-axonwallctl validate                       # Lint all 14 /etc/axonwall/*.yaml files (incl. unknown key warnings) + nft -c dry-run
-axonwallctl edge init [flags]              # Generate canonical hostedEdge virt.yaml (--dry-run preview supported)
-axonwallctl edge preflight                 # Verify libvirt/HA/fleet plugins, virsh uri, Hub TLS SANs & YAML before cutover
-axonwallctl diff                           # Structural diff between /etc/axonwall/*.yaml and live state
-sudo axonwallctl apply                     # Apply bundle with 120s Commit-Confirm auto-revert timer
-sudo axonwallctl apply --no-confirm        # Apply and commit immediately (automation / CI pipelines)
-sudo axonwallctl confirm                   # Confirm pending Commit-Confirm transaction before timeout
-sudo axonwallctl rollback [revision]       # Roll back to previous or specific GitOps SHA revision
-axonwallctl zbm <list|snapshot|clone|activate|delete|delete-snapshot>
-sudo axonwallctl reboot [--mode auto|kexec|cold] [--slot A|B]          # Fast signed kexec_file_load reboot (or cold BIOS reset)
-axonwallctl kexec-status                                               # Inspect kexec_file_load support, lockdown & loaded state
+<CodeBlock title="eluvixctl Control-Plane CLI Commands" language="bash" code={`eluvixctl status                         # Daemon health, boot slot/BE, active roles, pending timer
+eluvixctl validate                       # Lint all 14 /etc/eluvixos/*.yaml files (incl. unknown key warnings) + nft -c dry-run
+eluvixctl edge init [flags]              # Generate canonical hostedEdge virt.yaml (--dry-run preview supported)
+eluvixctl edge preflight                 # Verify libvirt/HA/fleet plugins, virsh uri, Hub TLS SANs & YAML before cutover
+eluvixctl diff                           # Structural diff between /etc/eluvixos/*.yaml and live state
+sudo eluvixctl apply                     # Apply bundle with 120s Commit-Confirm auto-revert timer
+sudo eluvixctl apply --no-confirm        # Apply and commit immediately (automation / CI pipelines)
+sudo eluvixctl confirm                   # Confirm pending Commit-Confirm transaction before timeout
+sudo eluvixctl rollback [revision]       # Roll back to previous or specific GitOps SHA revision
+eluvixctl zbm <list|snapshot|clone|activate|delete|delete-snapshot>
+sudo eluvixctl reboot [--mode auto|kexec|cold] [--slot A|B]          # Fast signed kexec_file_load reboot (or cold BIOS reset)
+eluvixctl kexec-status                                               # Inspect kexec_file_load support, lockdown & loaded state
 sudo axonwall-btrfs-grub <sync|rollback N|create-snapshot>             # Btrfs + Snapper GRUB menu & atomic rollback
-axonwallctl kernel detect [--json]         # Inventory CPU flags, IOMMU, TPM2, NVMe, NICs & lsmod
-axonwallctl kernel audit [--json]          # Run 25-check KSPP + k3s + OpenZFS + nftables + eBPF audit
-axonwallctl kernel config [--mode universal|stripped] [--output-dir <dir>]
-sudo axonwallctl update [--btrfs] [--apt] [--version <ver>] [--slot <A|B>]
-sudo axonwallctl plugin <list|enable|disable|install|remove|re-sync> <id>
-axonwallctl kubeconfig [--vip]             # Export local or VRRP VIP-bound K3s ~/.kube/config
-axonwallctl ebpf overview [--json]         # Dual-Stack VLAN XDP counters, SYN shield, BPF-LSM & BPF_TOKEN mounts
-axonwallctl ebpf tokens [--json]           # Inspect /run/axonwall/bpffs-tokens/<profile> delegation mounts
-axonwallctl ebpf xdp-blocks [--json]       # List active IPv4/IPv6 host & LPM CIDR TTL XDP_DROP entries
-sudo axonwallctl ebpf xdp-drop <ip|cidr> [--ttl <sec>] [--reason <text>]
-sudo axonwallctl ebpf xdp-unblock <ip|cidr>
-sudo axonwallctl ebpf syn-limit [pps|off]  # Inspect or set Ring-0 TCP SYN-flood PPS rate limit (>= 100 PPS)
-axonwallctl ebpf render-k3s [--profile networking-safe] [--namespace default] [--name <pod>]
-axonwallctl harvester <status|episodes|simulate|export|ship> [--json]  # Blackbox Threat-LLM Harvester CLI
-axonwallctl netflow status [--json]        # NetFlow/IPFIX/sFlow listeners, eBPF self-exporter & template cache
-axonwallctl netflow query [fql] [--fql <expr>] [--minutes <n>] [--limit <n>] [--scope local|fleet] [--biflow]
-axonwallctl netflow fleet-query [fql] [--minutes <n>] [--limit <n>] [--biflow]
-axonwallctl netflow report [--range 7d] [--group interface|exporter|asn|application|vlan|subnet] [--format markdown|csv|json] [--json]
-axonwallctl nas <status|snapshot|rollback|scrub|trim|checkpoint|unlock|lock> ...
-axonwallctl virt <list|start|stop|reboot|snapshot|rollback|clone|migrate|xml> ...
-axonwallctl k3s <status|etcd-snapshots|etcd-save|etcd-restore> ...
-axonwallctl plugin <list|enable|disable|install|remove|pack list|pack install|cache-status> ...
-axonwallctl import <file> [--type auto|pfsense|opnsense|proxmox|truenas|...] [--merge] [--stage] [--apply]
-axonwallctl mcp                            # Start stdio Model Context Protocol (MCP) 25-tool security server
-axonwallctl cloudinit export --iso -o cidata.iso
-axonwallctl config [domain]                # Launch Neovim Super Configurator on optional domain
-axonwallctl edit <domain>                  # Edit raw /etc/axonwall/<domain>.yaml with schema check
-axonwallctl export [--format json|yaml]    # Export merged DesiredState bundle
-axonwallctl completion <zsh|bash|fish>     # Generate shell tab-completion script`} />
+eluvixctl kernel detect [--json]         # Inventory CPU flags, IOMMU, TPM2, NVMe, NICs & lsmod
+eluvixctl kernel audit [--json]          # Run 25-check KSPP + k3s + OpenZFS + nftables + eBPF audit
+eluvixctl kernel config [--mode universal|stripped] [--output-dir <dir>]
+sudo eluvixctl update [--btrfs] [--apt] [--version <ver>] [--slot <A|B>]
+sudo eluvixctl plugin <list|enable|disable|install|remove|re-sync> <id>
+eluvixctl kubeconfig [--vip]             # Export local or VRRP VIP-bound K3s ~/.kube/config
+eluvixctl ebpf overview [--json]         # Dual-Stack VLAN XDP counters, SYN shield, BPF-LSM & BPF_TOKEN mounts
+eluvixctl ebpf tokens [--json]           # Inspect /run/axonwall/bpffs-tokens/<profile> delegation mounts
+eluvixctl ebpf xdp-blocks [--json]       # List active IPv4/IPv6 host & LPM CIDR TTL XDP_DROP entries
+sudo eluvixctl ebpf xdp-drop <ip|cidr> [--ttl <sec>] [--reason <text>]
+sudo eluvixctl ebpf xdp-unblock <ip|cidr>
+sudo eluvixctl ebpf syn-limit [pps|off]  # Inspect or set Ring-0 TCP SYN-flood PPS rate limit (>= 100 PPS)
+eluvixctl ebpf render-k3s [--profile networking-safe] [--namespace default] [--name <pod>]
+eluvixctl harvester <status|episodes|simulate|export|ship> [--json]  # Blackbox Threat-LLM Harvester CLI
+eluvixctl netflow status [--json]        # NetFlow/IPFIX/sFlow listeners, eBPF self-exporter & template cache
+eluvixctl netflow query [fql] [--fql <expr>] [--minutes <n>] [--limit <n>] [--scope local|fleet] [--biflow]
+eluvixctl netflow fleet-query [fql] [--minutes <n>] [--limit <n>] [--biflow]
+eluvixctl netflow report [--range 7d] [--group interface|exporter|asn|application|vlan|subnet] [--format markdown|csv|json] [--json]
+eluvixctl nas <status|snapshot|rollback|scrub|trim|checkpoint|unlock|lock> ...
+eluvixctl virt <list|start|stop|reboot|snapshot|rollback|clone|migrate|xml> ...
+eluvixctl k3s <status|etcd-snapshots|etcd-save|etcd-restore> ...
+eluvixctl plugin <list|enable|disable|install|remove|pack list|pack install|cache-status> ...
+eluvixctl import <file> [--type auto|pfsense|opnsense|proxmox|truenas|...] [--merge] [--stage] [--apply]
+eluvixctl mcp                            # Start stdio Model Context Protocol (MCP) 25-tool security server
+eluvixctl cloudinit export --iso -o cidata.iso
+eluvixctl config [domain]                # Launch Neovim Super Configurator on optional domain
+eluvixctl edit <domain>                  # Edit raw /etc/eluvixos/<domain>.yaml with schema check
+eluvixctl export [--format json|yaml]    # Export merged DesiredState bundle
+eluvixctl completion <zsh|bash|fish>     # Generate shell tab-completion script`} />
 
 <a id="zsh-workstation"></a>
 
 ## 4. ZSH Power-User Shell (`cli-workstation`)
 
-Available as an opt-in extension plugin (`defaultEnabled: false`; install individually via `sudo axonwallctl plugin install cli-workstation` or via the `operator-diagnostics` Starter Pack, while fresh Lean Core installs fall back cleanly to `/bin/bash`), `cli-workstation` configures `zsh` with Oh My Zsh, syntax highlighting, autosuggestions, Tmux, bundled `vim`, `neovim`, `kubectl`, `k9s` (v0.51.0, bundled via `core-k3s`), & `helm` v3 (with automatic per-plugin `PATH` snippets covering opt-in bundled plugins such as `cli-emacs` / `cli-emacs-doom` / `cli-emacs-spacemacs`), tactical aliases (`ax` for `axonwallctl`, `axc` for `axonwall-config`, `axt` for `axonwall-tui`, `k` for `kubectl`, `k9` for `k9s`), a custom **Starship** prompt that displays a flashing red `COMMIT-CONFIRM (120s)` badge whenever a rollback timer is pending, and complete tab-completions for `axonwallctl`, `axonwall-config`, `axonwall-tui`, `kubectl`, `helm`, `zfs`, `zpool`, `virsh`, `nft`, and `wg`.
+Available as an opt-in extension plugin (`defaultEnabled: false`; install individually via `sudo eluvixctl plugin install cli-workstation` or via the `operator-diagnostics` Starter Pack, while fresh Lean Core installs fall back cleanly to `/bin/bash`), `cli-workstation` configures `zsh` with Oh My Zsh, syntax highlighting, autosuggestions, Tmux, bundled `vim`, `neovim`, `kubectl`, `k9s` (v0.51.0, bundled via `core-k3s`), & `helm` v3 (with automatic per-plugin `PATH` snippets covering opt-in bundled plugins such as `cli-emacs` / `cli-emacs-doom` / `cli-emacs-spacemacs`), tactical aliases (`ax` for `eluvixctl`, `axc` for `axonwall-config`, `axt` for `axonwall-tui`, `k` for `kubectl`, `k9` for `k9s`), a custom **Starship** prompt that displays a flashing red `COMMIT-CONFIRM (120s)` badge whenever a rollback timer is pending, and complete tab-completions for `eluvixctl`, `axonwall-config`, `axonwall-tui`, `kubectl`, `helm`, `zfs`, `zpool`, `virsh`, `nft`, and `wg`.

@@ -1,12 +1,12 @@
 # Hardware Telemetry, Optical DOM & Shell Access
 
-Monitor physical appliance health and diagnose fiber link degradation. Axonwall aggregates Linux `hwmon` chassis sensors, `SFP+/QSFP28 DOM` optical transceiver metrics, an RBAC-gated Console Command Runner, KVM HTML5 `noVNC` guest consoles, and full SSH / serial TUI workstations.
+Monitor physical appliance health and diagnose fiber link degradation. EluvixOS aggregates Linux `hwmon` chassis sensors, `SFP+/QSFP28 DOM` optical transceiver metrics, an RBAC-gated Console Command Runner, KVM HTML5 `noVNC` guest consoles, and full SSH / serial TUI workstations.
 
 <a id="hwmon"></a>
 
 ## Linux HWMON Chassis Sensor Telemetry
 
-Axonwall autonomously probes `/sys/class/hwmon` to collect core thermals, fan speeds, and power supply voltages without requiring external IPMI agents or proprietary drivers:
+EluvixOS autonomously probes `/sys/class/hwmon` to collect core thermals, fan speeds, and power supply voltages without requiring external IPMI agents or proprietary drivers:
 
 **Thermal Monitoring**
 
@@ -24,7 +24,7 @@ Input and output chassis power rails: +12V, +5V, +3.3V, and processor Vcore tele
 
 ## SFP+ / QSFP Optical Transceiver DOM
 
-Diagnosing fiber-optic issues usually requires physical optical power meters. Axonwall queries the SFF-8472 / SFF-8436 Digital Optical Monitoring (DOM) registers on SFP+, SFP28, and QSFP28 transceivers via the Linux kernel `ethtool -m` interface:
+Diagnosing fiber-optic issues usually requires physical optical power meters. EluvixOS queries the SFF-8472 / SFF-8436 Digital Optical Monitoring (DOM) registers on SFP+, SFP28, and QSFP28 transceivers via the Linux kernel `ethtool -m` interface:
 
 <CodeBlock title="Optical Diagnostics Data (JSON)" language="json" code={`{
   "interface": "eth2",
@@ -40,18 +40,18 @@ Diagnosing fiber-optic issues usually requires physical optical power meters. Ax
 }`} />
 
 <Callout type="warning" title="Optical Attenuation Warning">
-If physical fiber bending or dirty patch connectors cause RX optical power to drop below the manufacturer sensitivity threshold (typically `-11 dBm` for 10G-SR), Axonwall triggers an automated alert before CRC packet loss occurs.
+If physical fiber bending or dirty patch connectors cause RX optical power to drop below the manufacturer sensitivity threshold (typically `-11 dBm` for 10G-SR), EluvixOS triggers an automated alert before CRC packet loss occurs.
 </Callout>
 
 <a id="web-terminal"></a>
 
 ## Console Command Runner, SSH Workstation & Guest Consoles
 
-Rather than exposing an unbounded persistent root WebSocket PTY to browser XSS/session hijacking risks, Axonwall separates browser diagnostics from interactive shell administration across four purpose-built channels:
+Rather than exposing an unbounded persistent root WebSocket PTY to browser XSS/session hijacking risks, EluvixOS separates browser diagnostics from interactive shell administration across four purpose-built channels:
 
 ### 1. Web Console Command Runner (/system/terminal)
 
-Backed by `axonwalld`  `/v1/terminal/exec` over the authenticated `/run/axonwall/agent-api.sock` Unix socket with strict RBAC administrator gating, timeout bounds, and audit logging—ideal for quick browser-based diagnostics.
+Backed by `eluvixd`  `/v1/terminal/exec` over the authenticated `/run/axonwall/agent-api.sock` Unix socket with strict RBAC administrator gating, timeout bounds, and audit logging—ideal for quick browser-based diagnostics.
 
 ### 2. Full Interactive SSH Workstation (cli-workstation)
 
@@ -65,7 +65,7 @@ Virtual machines managed by `core-virt` stream interactive graphical and serial 
 
 Out-of-band physical VGA and `ttyS0` (115200 8N1) interfaces launch `axonwall-console` for emergency interface assignment, password recovery, and Commit-Confirm inspection.
 
-**Common Diagnostic Commands:**`nft list table inet axonwall` - Inspect live kernel filter`conntrack -L` - Dump active connection states`ethtool -m eth2` - Raw optical transceiver DOM`journalctl -u axonwalld -f` - Stream daemon logs
+**Common Diagnostic Commands:**`nft list table inet axonwall` - Inspect live kernel filter`conntrack -L` - Dump active connection states`ethtool -m eth2` - Raw optical transceiver DOM`journalctl -u eluvixd -f` - Stream daemon logs
 
 <Callout type="tip" title="Access Console Command Runner & Sensors">
 Navigate to `System > Web Shell & Sensors (/system/terminal)` in the Web Console to inspect HWMON thermals, SFP+ DOM gauges, and execute RBAC-audited diagnostic commands.

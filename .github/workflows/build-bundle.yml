@@ -72,7 +72,7 @@ jobs:
             - **Commit**: ${{ github.sha }}
             - **Content**: `axonwall-docs-latest.tar.gz` (+ `.sha256`)
             The monorepo consumes this bundle (renamed to its own release
-            version) and signs it at release time; see axonwall/axonwall.
+            version) and signs it at release time; see Eluvixos/eluvixos.
           prerelease: true
           files: |
             bundle-output/axonwall-docs-latest.tar.gz

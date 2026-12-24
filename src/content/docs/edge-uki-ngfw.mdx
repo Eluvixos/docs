@@ -2,7 +2,7 @@ import { RELEASE_TAG } from '@/lib/release';
 
 # Super-Slim Edge NGFW (Single-File UEFI UKI)
 
-The Axonwall Super-Slim Edge NGFW (`axonwall-edge`) is a stateless, memory-only perimeter firewall engineered to sit directly on untrusted WAN links—either as a dedicated bare-metal/virtual appliance or as an isolated Hosted Edge VM orchestrated by an internal Axonwall host. By compiling a hardware-specific monolithic Linux 6.12 LTS kernel (`CONFIG_MODULES=n`) with `axonwall-satellite` embedded as a static pure-Go **PID 1 (`/init`)**, it eliminates every userland shell, package manager, and loadable kernel module.
+The EluvixOS Super-Slim Edge NGFW (`axonwall-edge`) is a stateless, memory-only perimeter firewall engineered to sit directly on untrusted WAN links—either as a dedicated bare-metal/virtual appliance or as an isolated Hosted Edge VM orchestrated by an internal EluvixOS host. By compiling a hardware-specific monolithic Linux 6.12 LTS kernel (`CONFIG_MODULES=n`) with `axonwall-satellite` embedded as a static pure-Go **PID 1 (`/init`)**, it eliminates every userland shell, package manager, and loadable kernel module.
 
 <a id="architecture"></a>
 
@@ -35,7 +35,7 @@ Because no userland CLI tools exist inside the Edge UKI, `axonwall-satellite` pr
 - **1. Pure-Go `NETLINK_NFTABLES` Compiler (`engine/nft_netlink.go`)** Translates desired firewall state into atomic netlink batch transactions—creating `table inet axonwall` , hardware-offloaded fastpath flowtables ( `CONFIG_NF_FLOW_TABLE_INET=y` ), stateful conntrack chains, SNAT masquerading, DNAT port forwards, and RFC 4890 Essential ICMPv6 Neighbor Discovery/PMTUD preservation.
 - **2. Pure-Go `NETLINK_GENERIC` WireGuard Engine (`engine/wg_netlink.go`)** Creates WireGuard interfaces, injects private keys, and updates peer endpoints and Rosenpass Post-Quantum PSKs directly via Generic Netlink without `wg` or `iproute2` binaries.
 - **3. Full Dual-Stack IPv6 & Carrier Engine (`engine/ipv6.go` & `engine/dhcp4.go`)** Supports per-interface IPv6 modes ( `disabled` , `auto` , `static` , `delegated` , `ula-only` ), including a native RFC 8415 DHCPv6 client ( `IA_NA` address assignment + `IA_PD` prefix delegation with deterministic `DUID-LL` ), deterministic RFC 4193 ULA subnet generation, and an embedded RFC 4861/8106 Router Advertisement (RA + RDNSS) daemon for downstream LAN segments.
-- **4. Real-Time Memory Flow & Drop Telemetry (`engine/flow_streamer.go`)** Harvests live conntrack flows ( `/proc/net/nf_conntrack` ) and dropped packet logs ( `/dev/kmsg` ) in RAM and streams compressed batches ( `EDGE_FLOW_BATCH` ) over mTLS WebSockets to the central Axonwall Hub.
+- **4. Real-Time Memory Flow & Drop Telemetry (`engine/flow_streamer.go`)** Harvests live conntrack flows ( `/proc/net/nf_conntrack` ) and dropped packet logs ( `/dev/kmsg` ) in RAM and streams compressed batches ( `EDGE_FLOW_BATCH` ) over mTLS WebSockets to the central EluvixOS Hub.
 
 <a id="cloud-init"></a>
 
@@ -92,11 +92,11 @@ The Edge NGFW supports two deployment topologies—both with sub-second Active-S
 
 Flash or boot `axonwall-edge-*.efi` directly on dedicated Intel N100/Xeon/ARM64 hardware or cloud VMs. Pair two Edge nodes with `EdgeHAEngine` for UDP heartbeat monitoring, automatic WAN carrier self-fencing on standby, LAN VIP takeover, and stateful conntrack synchronization.
 
-**Mode B: Hosted Edge VM Inside Axonwall Host**
+**Mode B: Hosted Edge VM Inside EluvixOS Host**
 
-Configured under `hostedEdge:` in `/etc/axonwall/virt.yaml`. An Axonwall host binds the physical WAN port into an isolated `br-wan` bridge with host netfilter bypass and zero host IP addresses, then boots the Edge UKI directly inside a pinned QEMU/KVM micro-VM (`-kernel axonwall-edge-sku-vm-virtio.efi`). Untrusted WAN packets terminate inside the zero-shell micro-VM before ever reaching the host OS.
+Configured under `hostedEdge:` in `/etc/eluvixos/virt.yaml`. An EluvixOS host binds the physical WAN port into an isolated `br-wan` bridge with host netfilter bypass and zero host IP addresses, then boots the Edge UKI directly inside a pinned QEMU/KVM micro-VM (`-kernel axonwall-edge-sku-vm-virtio.efi`). Untrusted WAN packets terminate inside the zero-shell micro-VM before ever reaching the host OS.
 
-<CodeBlock title="/etc/axonwall/virt.yaml — Hosted Virtual Edge NGFW Schema" language="yaml" code={`hostedEdge:
+<CodeBlock title="/etc/eluvixos/virt.yaml — Hosted Virtual Edge NGFW Schema" language="yaml" code={`hostedEdge:
   enabled: true
   placement: hosted-vm
   ukiSlot: A
@@ -224,7 +224,7 @@ Combine reusable kernel/protocol feature fragments on top of any hardware SKU:
 
 - **Declarative Plugin Bundles**: AxonWall plugins can register an `edgeUki` manifest block contributing Kconfig snippets, static companion binaries, and declarative supervisor specs (`nut-ups`, `rosenpass`, `coroot-ebpf-apm`, `frr-routing` ship built-in contributions).
 - **Custom Kconfig & Static Binaries (`--kconfig`, `--include-bin`, `--recipe-json`)**: Inject custom kernel options or static companion daemons. The builder strictly rejects `CONFIG_MODULES=y` (and `=m`) so loadable kernel modules remain impossible even in custom builds.
-- **Zero-Shell `CompanionSupervisor` & Manifest**: At build time, `build-edge-uki.sh` embeds `/etc/axonwall/uki-manifest.json` inside the initramfs. On boot, Go PID 1's `CompanionSupervisor` launches registered static binaries directly via `exec` (zero shell), monitors their health with exponential backoff restarts, and reports active companion states in Hub telemetry.
+- **Zero-Shell `CompanionSupervisor` & Manifest**: At build time, `build-edge-uki.sh` embeds `/etc/eluvixos/uki-manifest.json` inside the initramfs. On boot, Go PID 1's `CompanionSupervisor` launches registered static binaries directly via `exec` (zero shell), monitors their health with exponential backoff restarts, and reports active companion states in Hub telemetry.
 
 <CodeBlock title="Build a Custom Modular Edge UKI with Features, Plugin Companions & Recipe JSON" language="bash" code={`# Build an enterprise 10G/25G UKI with VRRP, WireGuard, VLANs, eBPF/XDP, and static companions
 ./packaging/edge-uki/build-edge-uki.sh \\
@@ -251,9 +251,9 @@ Combine reusable kernel/protocol feature fragments on top of any hardware SKU:
 | base-hardened-ngfw | Baseline Hardened x86_64 Reference Kernel | CONFIG_MODULES=n, nft_flow_table_inet, wireguard, efistub | KSPP Hardened Baseline |
 
 <CodeBlock language="bash" code={`# 1. Download the signed Edge UKI and companion initramfs cpio from GitHub Releases
-wget https://github.com/axonwall/axonwall/releases/download/${RELEASE_TAG}/axonwall-edge-sku-vm-virtio.efi
-wget https://github.com/axonwall/axonwall/releases/download/${RELEASE_TAG}/axonwall-edge-sku-vm-virtio-initramfs.cpio.gz
-wget https://github.com/axonwall/axonwall/releases/download/${RELEASE_TAG}/axonwall-edge-sku-vm-virtio.efi.sha256
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall-edge-sku-vm-virtio.efi
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall-edge-sku-vm-virtio-initramfs.cpio.gz
+wget https://github.com/Eluvixos/eluvixos/releases/download/${RELEASE_TAG}/axonwall-edge-sku-vm-virtio.efi.sha256
 sha256sum -c axonwall-edge-sku-vm-virtio.efi.sha256
 
 # 2. Boot the single-file UKI directly into RAM (< 1.2s boot time, zero disk required)
@@ -265,8 +265,8 @@ qemu-system-x86_64 -enable-kvm -m 512M -smp 2 \\
 
 # 3. Build & PE-sign an Edge UKI for zero-POST signed kexec_file_load swaps, then push via Hub:
 ./packaging/edge-uki/build-edge-uki.sh --sku sku-vm-virtio --mode full-uki \\
-  --kexec-sign-cert /etc/axonwall/certs/uki-sign.pem \\
-  --kexec-sign-key /etc/axonwall/certs/uki-sign.key
+  --kexec-sign-cert /etc/eluvixos/certs/uki-sign.pem \\
+  --kexec-sign-key /etc/eluvixos/certs/uki-sign.key
 curl -X POST https://hub.local:2966/api/v1/fleet/kexec \\
   -H "Content-Type: application/json" \\
   -d '{"satelliteId":"edge-vm-01","imageUrl":"https://hub.local/uki/axonwall-edge-sku-vm-virtio.efi","sha256":"<sha256>"}'`} />
@@ -278,7 +278,7 @@ curl -X POST https://hub.local:2966/api/v1/fleet/kexec \\
 In addition to the [Universal ISO `edge-uki` A/B Installer](#universal-iso-uki-installer), bare-metal and VM Edge UKIs can be staged manually or netbooted directly into RAM in under 1.2 seconds with zero writable root filesystem:
 
 1. **Configure UEFI BIOS**: Enable **UEFI-Only boot** (disable CSM/Legacy), enable the hardware watchdog (`iTCO_wdt` / IPMI), enable serial console (`115200 8N1`), and either disable Secure Boot or enroll your custom signing key (`uki-sign.pem`) into UEFI `db`.
-2. **Ensure the Internal Hub Is Online First**: Bring up your internal Axonwall Hub (`10.0.0.2:2966`) before booting bare-metal UKIs so `wss://10.0.0.2:2966/ws/satellite`, the Hub CA (`/etc/axonwall/certs/ca.crt`), and either a 6-digit pairing code or ZTP enrollment token already exist.
+2. **Ensure the Internal Hub Is Online First**: Bring up your internal EluvixOS Hub (`10.0.0.2:2966`) before booting bare-metal UKIs so `wss://10.0.0.2:2966/ws/satellite`, the Hub CA (`/etc/eluvixos/certs/ca.crt`), and either a 6-digit pairing code or ZTP enrollment token already exist.
 3. **Build or Download Your Hardware-SKU UKI**: Run `./packaging/edge-uki/build-edge-uki.sh --sku sku-x86-enterprise-10g-25g --mode full-uki --hub wss://10.0.0.2:2966/ws/satellite` (or select `sku-x86-intel-n100-i226` / `sku-arm64-router`, or customize via `/fleet/uki-builder`).
 4. **Boot via Universal ISO (`edge-uki`), Flash (`EFI` + `cidata`), Diskless iPXE, or BMC Virtual Media**:
    - **Universal Live ISO (`axonwall-install`)**: Format single or mirrored disks (`uki-compact` or `uki-dual-esp`), redeem a 6-digit pairing code (`NNN-NNN`), or load a custom `.efi` from attached USB media.
@@ -286,57 +286,57 @@ In addition to the [Universal ISO `edge-uki` A/B Installer](#universal-iso-uki-i
    - **Diskless iPXE Netboot**: Boot the `.efi` over HTTPS with `axonwall.hub=... axonwall.id=... axonwall.token=... axonwall.wan=... axonwall.lan=...` on the kernel command line.
 
 <Callout type="tip" title="Manage from Fleet Console, Neovim TUI, or Canonical YAML">
-Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/axonwall/virt.yaml` (`axonwall-config virt` or **Compute & VMs → Hosted Edge** at `/compute/hosted-edge`), and manage bare-metal Edge UKI satellites under `fleet.nodes` in `/etc/axonwall/ha.yaml` or `/fleet`. For complete step-by-step disk flashing (`sgdisk` / `mkfs.fat` / `#cloud-config`), iPXE examples, and multi-machine join sequences, see [Deployment Topologies & Step-by-Step Guides](/docs/deployment-guides) and [Phase 2 of the Production Data Center HA Guide](/docs/deployment-guides/production-datacenter#bare-metal-uki-prep).
+Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/eluvixos/virt.yaml` (`axonwall-config virt` or **Compute & VMs → Hosted Edge** at `/compute/hosted-edge`), and manage bare-metal Edge UKI satellites under `fleet.nodes` in `/etc/eluvixos/ha.yaml` or `/fleet`. For complete step-by-step disk flashing (`sgdisk` / `mkfs.fat` / `#cloud-config`), iPXE examples, and multi-machine join sequences, see [Deployment Topologies & Step-by-Step Guides](/docs/deployment-guides) and [Phase 2 of the Production Data Center HA Guide](/docs/deployment-guides/production-datacenter#bare-metal-uki-prep).
 </Callout>
 
 ---
 
-## How Hosted Edge UKI Works with the Axonwall Host
+## How Hosted Edge UKI Works with the EluvixOS Host
 
-When a Hosted Edge UKI VM (such as `edge-01` / `edge-01`) runs on an Axonwall Host (such as `host-01`), the two nodes split responsibilities cleanly:
+When a Hosted Edge UKI VM (such as `edge-01` / `edge-01`) runs on an EluvixOS Host (such as `host-01`), the two nodes split responsibilities cleanly:
 
-| Responsibility | Hosted Edge UKI (Zero-Shell) | Axonwall Host (Control Plane) |
+| Responsibility | Hosted Edge UKI (Zero-Shell) | EluvixOS Host (Control Plane) |
 | --- | --- | --- |
 | **WAN Interface & Public IP** | Owns the active WAN link and public IP | Acts as passive VRRP backup (`trackHostedEdgeIp`) |
 | **LAN Gateway VIP** | Holds the LAN gateway VIP (e.g. `10.11.5.1/24`) while healthy | Takes over the VIP via Keepalived only if the UKI goes down |
-| **Shell / Local Editing** | **Zero-Shell**: no SSH (`22` refused) and no local config editing | Full CLI (`axonwallctl`), Web UI (`:2966`), OpenLDAP, K3s, VMs |
-| **Firewall & NAT Rules** | Enforces the compiled `nftables` ruleset pushed over mTLS | Source of truth (`/etc/axonwall/firewall.yaml`, `state.json`) |
+| **Shell / Local Editing** | **Zero-Shell**: no SSH (`22` refused) and no local config editing | Full CLI (`eluvixctl`), Web UI (`:2966`), OpenLDAP, K3s, VMs |
+| **Firewall & NAT Rules** | Enforces the compiled `nftables` ruleset pushed over mTLS | Source of truth (`/etc/eluvixos/firewall.yaml`, `state.json`) |
 
 ### Making Firewall & Port-Forward Changes
 
-Always configure firewall and NAT rules on the **Axonwall Host** (via Web UI or `/etc/axonwall/virt.yaml` + `/etc/axonwall/firewall.yaml`, followed by `axonwallctl apply`), never directly on the Edge UKI:
+Always configure firewall and NAT rules on the **EluvixOS Host** (via Web UI or `/etc/eluvixos/virt.yaml` + `/etc/eluvixos/firewall.yaml`, followed by `eluvixctl apply`), never directly on the Edge UKI:
 
-1. **Add WAN port forwards to `hostedEdge.portForwards` in `/etc/axonwall/virt.yaml`**: `axonwall-controller`'s `syncSatelliteDesiredState` compiles the Edge UKI's `nftables` DNAT and forward rules directly from `hostedEdge.portForwards` (`proto`, `wanPort`, `targetIp`, `targetPort`, `comment`). Entries only in `/etc/axonwall/firewall.yaml` do not open ports on the Hosted Edge UKI.
-2. **Apply on the host**: Running `axonwallctl apply` (or clicking **Apply** in the Web UI) compiles the bundle on the host and pushes the updated `DesiredState` over mTLS (`[SubordinateSync] Pushed updated DesiredState over mTLS to Hosted Edge UKI` / `POST /api/v1/fleet/sync`) to the Edge UKI automatically.
+1. **Add WAN port forwards to `hostedEdge.portForwards` in `/etc/eluvixos/virt.yaml`**: `axonwall-controller`'s `syncSatelliteDesiredState` compiles the Edge UKI's `nftables` DNAT and forward rules directly from `hostedEdge.portForwards` (`proto`, `wanPort`, `targetIp`, `targetPort`, `comment`). Entries only in `/etc/eluvixos/firewall.yaml` do not open ports on the Hosted Edge UKI.
+2. **Apply on the host**: Running `eluvixctl apply` (or clicking **Apply** in the Web UI) compiles the bundle on the host and pushes the updated `DesiredState` over mTLS (`[SubordinateSync] Pushed updated DesiredState over mTLS to Hosted Edge UKI` / `POST /api/v1/fleet/sync`) to the Edge UKI automatically.
 
 ### Single-Node Hosted Edge VRRP Failover
 
-When an Axonwall Host runs Hosted Edge UKI failover with no peer Axonwall Host (`peerAddress: ""`), Keepalived's `BACKUP` state only means the Edge UKI is healthy and holding the LAN gateway VIP. The Axonwall Host itself remains the **`master`** for identity (OpenLDAP), Headscale, and configuration authority (`ha.nodeRole: master`, `ha.role: master`).
+When an EluvixOS Host runs Hosted Edge UKI failover with no peer EluvixOS Host (`peerAddress: ""`), Keepalived's `BACKUP` state only means the Edge UKI is healthy and holding the LAN gateway VIP. The EluvixOS Host itself remains the **`master`** for identity (OpenLDAP), Headscale, and configuration authority (`ha.nodeRole: master`, `ha.role: master`).
 
 ---
 
 ## Hosted Edge UKI Cutover Runbook
 
-Follow this repeatable sequence to promote an Axonwall Host (for example, `site-a`) to host a subordinate Edge NGFW UKI VM (`edge-a` / `edge-01`) without losing LAN/WAN connectivity.
+Follow this repeatable sequence to promote an EluvixOS Host (for example, `site-a`) to host a subordinate Edge NGFW UKI VM (`edge-a` / `edge-01`) without losing LAN/WAN connectivity.
 
 ### 1. Install and Verify Required Host Plugins
 
 Enable the hypervisor and fleet plugins **before** generating or applying `hostedEdge` configuration. If live apt installation is required on an online Debian host, ensure the daemon drop-in sets `AXONWALL_ALLOW_LIVE_PLUGIN_INSTALL=1`.
 
-<CodeBlock language="bash" code={`axonwallctl plugin enable libvirt
-axonwallctl plugin enable high-availability
-axonwallctl plugin enable fleet-controller
-axonwallctl plugin enable core-virt
+<CodeBlock language="bash" code={`eluvixctl plugin enable libvirt
+eluvixctl plugin enable high-availability
+eluvixctl plugin enable fleet-controller
+eluvixctl plugin enable core-virt
 
 # Confirm libvirtd is healthy before proceeding
 virsh uri`} />
 
 ### 2. Initialize Canonical Hosted Edge YAML
 
-Use `axonwallctl edge init` instead of hand-editing `virt.yaml`, `interfaces.yaml`, and `ha.yaml`. Pass `--clone-wan-mac` whenever the upstream ISP binds DHCP leases to a single MAC address per port.
+Use `eluvixctl edge init` instead of hand-editing `virt.yaml`, `interfaces.yaml`, and `ha.yaml`. Pass `--clone-wan-mac` whenever the upstream ISP binds DHCP leases to a single MAC address per port.
 
 <CodeBlock language="bash" code={`# Preview generated YAML without writing to disk
-axonwallctl edge init \\
+eluvixctl edge init \\
   --hostname site-a \\
   --edge-hostname edge-a \\
   --wan eth0 \\
@@ -347,7 +347,7 @@ axonwallctl edge init \\
   --dry-run
 
 # Write normalized domain YAML files
-axonwallctl edge init \\
+eluvixctl edge init \\
   --hostname site-a \\
   --edge-hostname edge-a \\
   --wan eth0 \\
@@ -358,18 +358,18 @@ axonwallctl edge init \\
 
 ### 3. Rotate the Hub TLS Certificate SANs
 
-`axonwall-rotate-hub-cert` reads `hostedEdge.lan.hostAddress` from `/etc/axonwall/virt.yaml` and includes it alongside the hostname and live global IPs so the Edge UKI can complete mTLS verification against the host.
+`axonwall-rotate-hub-cert` reads `hostedEdge.lan.hostAddress` from `/etc/eluvixos/virt.yaml` and includes it alongside the hostname and live global IPs so the Edge UKI can complete mTLS verification against the host.
 
 <CodeBlock language="bash" code={`axonwall-rotate-hub-cert
-openssl x509 -in /etc/axonwall/certs/hub.crt -noout -ext subjectAltName`} />
+openssl x509 -in /etc/eluvixos/certs/hub.crt -noout -ext subjectAltName`} />
 
 ### 4. Run Preflight Checks & Cut Over
 
-`axonwallctl apply` automatically invokes `axonwallctl edge preflight` when `hostedEdge.enabled` transitions from `false` to `true` (override only in emergencies with `--skip-preflight`).
+`eluvixctl apply` automatically invokes `eluvixctl edge preflight` when `hostedEdge.enabled` transitions from `false` to `true` (override only in emergencies with `--skip-preflight`).
 
-<CodeBlock language="bash" code={`axonwallctl edge preflight
-axonwallctl validate
-axonwallctl apply`} />
+<CodeBlock language="bash" code={`eluvixctl edge preflight
+eluvixctl validate
+eluvixctl apply`} />
 
 ### 5. Post-Cutover Verification
 
@@ -377,16 +377,16 @@ axonwallctl apply`} />
 virsh list --all
 
 # Confirm the daemon logged syncedSatellites >= 1 (not 0 connected subordinates)
-journalctl -u axonwalld -n 40 | grep SubordinateSync
+journalctl -u eluvixd -n 40 | grep SubordinateSync
 
 # Confirm DNS resolver bound to the host LAN address (e.g. 10.46.49.2:53)
 ss -lunp | grep :53`} />
 
 ### Canonical YAML Reference
 
-Key schema fields for a Hosted Edge host (all other keys trigger warnings in `axonwallctl validate`):
+Key schema fields for a Hosted Edge host (all other keys trigger warnings in `eluvixctl validate`):
 
-<CodeBlock title="/etc/axonwall/virt.yaml" language="yaml" code={`hostedEdge:
+<CodeBlock title="/etc/eluvixos/virt.yaml" language="yaml" code={`hostedEdge:
   enabled: true
   runtime: libvirt
   hostname: edge-a
@@ -412,7 +412,7 @@ Key schema fields for a Hosted Edge host (all other keys trigger warnings in `ax
       targetPort: 51280
       comment: wireguard-site2site`} />
 
-<CodeBlock title="/etc/axonwall/interfaces.yaml" language="yaml" code={`interfaces:
+<CodeBlock title="/etc/eluvixos/interfaces.yaml" language="yaml" code={`interfaces:
   - name: lan
     device: eth1
     role: lan
@@ -422,7 +422,7 @@ Key schema fields for a Hosted Edge host (all other keys trigger warnings in `ax
     dhcpServer: false
     enabled: true`} />
 
-<CodeBlock title="/etc/axonwall/ha.yaml" language="yaml" code={`ha:
+<CodeBlock title="/etc/eluvixos/ha.yaml" language="yaml" code={`ha:
   enabled: true
   nodeRole: master
   peerAddress: ""`} />
@@ -431,26 +431,26 @@ Key schema fields for a Hosted Edge host (all other keys trigger warnings in `ax
 
 When linking two Hosted Edge sites over WireGuard (for example, `site-a` at `10.46.49.2` and `host-01` at `10.11.5.2`):
 
-1. Add UDP `51280` forwarding to `hostedEdge.portForwards` in `/etc/axonwall/virt.yaml` on each site host pointing to the host LAN IP (`10.46.49.2` / `10.11.5.2`).
-2. Add return routes for the remote LAN CIDR via the local host IP in `hostedEdge.routes` (in `/etc/axonwall/virt.yaml`) so the Edge UKI routes inter-site traffic back to `wg0` on the host instead of out the WAN interface.
-3. Run `axonwallctl apply` on each host and verify `syncedSatellites >= 1` in `[SubordinateSync]` logs.
+1. Add UDP `51280` forwarding to `hostedEdge.portForwards` in `/etc/eluvixos/virt.yaml` on each site host pointing to the host LAN IP (`10.46.49.2` / `10.11.5.2`).
+2. Add return routes for the remote LAN CIDR via the local host IP in `hostedEdge.routes` (in `/etc/eluvixos/virt.yaml`) so the Edge UKI routes inter-site traffic back to `wg0` on the host instead of out the WAN interface.
+3. Run `eluvixctl apply` on each host and verify `syncedSatellites >= 1` in `[SubordinateSync]` logs.
 
 ### Pitfalls & Troubleshooting
 
 | Symptom | Root Cause | Prevention / Fix |
 | --- | --- | --- |
-| Edge UKI gets no WAN DHCP lease | ISP binds 1 MAC per port; synthetic VM MAC rejected | Use `--clone-wan-mac` in `axonwallctl edge init` so `hostedEdge.wan.macAddress` matches `ethtool -P <wan>` |
+| Edge UKI gets no WAN DHCP lease | ISP binds 1 MAC per port; synthetic VM MAC rejected | Use `--clone-wan-mac` in `eluvixctl edge init` so `hostedEdge.wan.macAddress` matches `ethtool -P <wan>` |
 | Edge UKI fails mTLS check-in | `hub.crt` missing `IP:<hostAddress>` or `DNS:<hostname>` SAN | Run `axonwall-rotate-hub-cert` (now automatically parses `hostedEdge.lan.hostAddress` from `virt.yaml`) |
-| `virsh list --all` empty / cutover fails | `libvirt` plugin not installed before enabling `hostedEdge` | Run `axonwallctl plugin enable libvirt` and verify `virsh uri` (enforced by `axonwallctl edge preflight`) |
-| Route / gateway silently missing | Mistyped YAML key (e.g. `gateway:` instead of `ipv4Gateway:`) | Check `axonwallctl validate` warnings for unknown/stripped keys |
-| OpenLDAP / config writes rejected | `ha.nodeRole` set to `backup` on a single-node Hosted Edge host | Keep `ha.nodeRole: master` in `/etc/axonwall/ha.yaml` (`peerAddress: ""`) |
-| Plugin install skipped on live host | Missing live package install flag | Set `AXONWALL_ALLOW_LIVE_PLUGIN_INSTALL=1` in the `axonwalld` systemd drop-in |
-| `[SubordinateSync]` claims push succeeded with no UKI connected | Previously ignored `syncedSatellites: 0` | Check `journalctl -u axonwalld` — logs now report exact `syncedSatellites` count |
-| Unbound not answering on new host LAN IP | Service reloaded instead of restarted after IP change | Restart `unbound` (handled automatically in `axonwalld` `reloadBundleServices`) |
+| `virsh list --all` empty / cutover fails | `libvirt` plugin not installed before enabling `hostedEdge` | Run `eluvixctl plugin enable libvirt` and verify `virsh uri` (enforced by `eluvixctl edge preflight`) |
+| Route / gateway silently missing | Mistyped YAML key (e.g. `gateway:` instead of `ipv4Gateway:`) | Check `eluvixctl validate` warnings for unknown/stripped keys |
+| OpenLDAP / config writes rejected | `ha.nodeRole` set to `backup` on a single-node Hosted Edge host | Keep `ha.nodeRole: master` in `/etc/eluvixos/ha.yaml` (`peerAddress: ""`) |
+| Plugin install skipped on live host | Missing live package install flag | Set `AXONWALL_ALLOW_LIVE_PLUGIN_INSTALL=1` in the `eluvixd` systemd drop-in |
+| `[SubordinateSync]` claims push succeeded with no UKI connected | Previously ignored `syncedSatellites: 0` | Check `journalctl -u eluvixd` — logs now report exact `syncedSatellites` count |
+| Unbound not answering on new host LAN IP | Service reloaded instead of restarted after IP change | Restart `unbound` (handled automatically in `eluvixd` `reloadBundleServices`) |
 
 ### Opt-In Edge UKI Plugins (`--with-plugin ebpf-threat-harvester`)
 
-Default slim Edge UKIs pay zero RAM or bytecode overhead when optional plugins are omitted. To include the Ring-0 threat harvester sensor on a Zero-Shell UKI (streaming bounded `4096`-event batches over mTLS to the host `axonwalld` engine with zero local UKI disk writes), pass `--with-plugin ebpf-threat-harvester` (or add `"ebpf-threat-harvester"` to `--recipe-json` `pluginIds`):
+Default slim Edge UKIs pay zero RAM or bytecode overhead when optional plugins are omitted. To include the Ring-0 threat harvester sensor on a Zero-Shell UKI (streaming bounded `4096`-event batches over mTLS to the host `eluvixd` engine with zero local UKI disk writes), pass `--with-plugin ebpf-threat-harvester` (or add `"ebpf-threat-harvester"` to `--recipe-json` `pluginIds`):
 
 <CodeBlock title="Build an Edge UKI with the opt-in threat harvester plugin" language="bash" code={`./packaging/edge-uki/build-edge-uki.sh \\
   --sku sku-vm-virtio \\

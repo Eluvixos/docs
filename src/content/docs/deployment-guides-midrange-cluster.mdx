@@ -6,9 +6,9 @@ Tier 2 Guide • Control + vUKI + Vault + K3s Fleet • {RELEASE_TAG}
 
 # Midrange Multi-Host Setup Guide
 
-Designed for labs, studios, and growing teams that want fault isolation and ransomware-proof backups without dual-hardware HA pairs yet: **1 control host + virtualized UKI (`edge-01`)**, **1 dedicated Axonwall Vault Edition host** enforcing Compliance Object Lock WORM, and **many Barebones K3s + Storage hosts**.
+Designed for labs, studios, and growing teams that want fault isolation and ransomware-proof backups without dual-hardware HA pairs yet: **1 control host + virtualized UKI (`edge-01`)**, **1 dedicated EluvixOS Vault Edition host** enforcing Compliance Object Lock WORM, and **many Barebones K3s + Storage hosts**.
 
-![Midrange Axonwall architecture showing primary config and virtual UKI server, orange-padlocked Vault host, and 3-node K3s storage fleet](/docs/deployment-guides/midrange-cluster.png)
+![Midrange EluvixOS architecture showing primary config and virtual UKI server, orange-padlocked Vault host, and 3-node K3s storage fleet](/docs/deployment-guides/midrange-cluster.png)
 
 <MidrangeArchitectureSvg />
 
@@ -18,8 +18,8 @@ When provisioning multiple physical servers, **strictly follow this bring-up ord
 
 | Order | Hostname | Edition / Image | IP Address | Why This Host Starts Here |
 | --- | --- | --- | --- | --- |
-| **1 (First)** | `control-01` + `edge-01` (VM 100) | Axonwall Full Edition + Hosted Edge vUKI | `10.0.0.2` (Hub) / `10.0.0.3` + VIP `10.0.0.1` | Must come online first to bring up WAN NAT, Unbound DNS, Kea DHCP, Chrony NTP, OpenLDAP, mTLS CA, and the K3s control plane (`node-token`). |
-| **2 (Second)** | `vault-01` | Axonwall Vault Edition ISO | `10.0.0.20/24` (`:8333`) | Connects to `control-01` for NTP clock lock, initializes its WORM S3 pool, and issues write-only `backup-writer` keys before any workloads run. |
+| **1 (First)** | `control-01` + `edge-01` (VM 100) | EluvixOS Full Edition + Hosted Edge vUKI | `10.0.0.2` (Hub) / `10.0.0.3` + VIP `10.0.0.1` | Must come online first to bring up WAN NAT, Unbound DNS, Kea DHCP, Chrony NTP, OpenLDAP, mTLS CA, and the K3s control plane (`node-token`). |
+| **2 (Second)** | `vault-01` | EluvixOS Vault Edition ISO | `10.0.0.20/24` (`:8333`) | Connects to `control-01` for NTP clock lock, initializes its WORM S3 pool, and issues write-only `backup-writer` keys before any workloads run. |
 | **3..N (Third+)** | `k3s-store-01..0N` | Barebones K3s + Storage Edition ISO | `10.0.0.31..3N` | Joins the `control-01` K3s control plane over `https://10.0.0.2:6443`, exposes ZFS/Mayastor storage pools, and registers backup jobs with `vault-01`. |
 
 ## Step 1 (Start First): Bring Up Host 1 (`control-01` + Virtual UKI `edge-01`)
@@ -31,14 +31,14 @@ Bring up **`control-01`** first before powering on or configuring `vault-01` or 
 3. **Taint `control-01`'s K3s server** so application pods schedule onto `k3s-store-01..0N` rather than competing with your control plane, then capture the cluster join token:
 
 <CodeBlock title="Machine #1 (control-01): Enable Identity, Reserve Subnets, Taint K3s Control Plane & Export Join Token" language="bash" code={`# 1. Enable identity + K3s control roles (and optional libvirt runtime for VM 100)
-sudo axonwallctl plugin enable core-virt high-availability directory-ldap core-k3s etckeeper-audit
+sudo eluvixctl plugin enable core-virt high-availability directory-ldap core-k3s etckeeper-audit
 
-# 2. Add static DHCP reservations & DNS overrides in /etc/axonwall/services.yaml for:
+# 2. Add static DHCP reservations & DNS overrides in /etc/eluvixos/services.yaml for:
 #    - edge-01.axonwall.local          -> 10.0.0.3
 #    - control-01.axonwall.local    -> 10.0.0.2
 #    - vault-01.axonwall.local      -> 10.0.0.20
 #    - k3s-store-01..03.axonwall.local -> 10.0.0.31..33
-sudo axonwallctl validate && sudo axonwallctl apply --auto-confirm
+sudo eluvixctl validate && sudo eluvixctl apply --auto-confirm
 
 # 3. Taint control-01 so user/storage workloads schedule only onto k3s-store-* nodes
 sudo k3s kubectl taint nodes control-01 CriticalAddonsOnly=true:NoSchedule --overwrite
@@ -53,9 +53,9 @@ Do not move on to `vault-01` until `ping 10.0.0.1`, `ping 1.1.1.1`, `dig +short 
 
 ## Step 2 (Bring Up Second): Deploy Dedicated Immutable Vault (`vault-01`)
 
-Install Host 2 (`vault-01`) using the **Axonwall Vault Edition ISO** (see [ZFS & Vault Storage Docs](/docs/zfs-nas-storage)). `vault-01` disables K3s and the Web Console, opening only `TCP 22` (SSH) and `TCP 8333` (TLS SeaweedFS S3).
+Install Host 2 (`vault-01`) using the **EluvixOS Vault Edition ISO** (see [ZFS & Vault Storage Docs](/docs/zfs-nas-storage)). `vault-01` disables K3s and the Web Console, opening only `TCP 22` (SSH) and `TCP 8333` (TLS SeaweedFS S3).
 
-1. During install (or via `/etc/axonwall/interfaces.yaml`), assign `vault-01` static IP **`10.0.0.20/24`**, gateway **`10.0.0.1`**, and DNS **`10.0.0.2`**.
+1. During install (or via `/etc/eluvixos/interfaces.yaml`), assign `vault-01` static IP **`10.0.0.20/24`**, gateway **`10.0.0.1`**, and DNS **`10.0.0.2`**.
 2. Point Chrony NTP on `vault-01` to `control-01` (`10.0.0.2`) so Object Lock compliance timestamps cannot drift.
 3. Assign your dedicated backup drive (by `/dev/disk/by-id/...`), provision the `backups` S3 bucket (`COMPLIANCE` 30-day retention), verify `403 DeleteObject` enforcement, and copy **only** the public Vault CA cert plus write-only `backup-writer` credentials back to `control-01`:
 
@@ -64,8 +64,8 @@ Install Host 2 (`vault-01`) using the **Axonwall Vault Edition ISO** (see [ZFS &
 echo "server 10.0.0.2 iburst" | sudo tee /etc/chrony/sources.d/axonwall-hub.sources
 sudo systemctl restart chrony && chronyc waitsync 10 0.1
 
-# 2. Assign dedicated backup drive (by-id preferred) in /etc/axonwall/vault.env
-echo 'VAULT_DATA_DEVICE=/dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_EXAMPLE' | sudo tee -a /etc/axonwall/vault.env
+# 2. Assign dedicated backup drive (by-id preferred) in /etc/eluvixos/vault.env
+echo 'VAULT_DATA_DEVICE=/dev/disk/by-id/nvme-SAMSUNG_MZQL23T8HCLS-00A07_EXAMPLE' | sudo tee -a /etc/eluvixos/vault.env
 
 # 3. Provision SeaweedFS ZFS pool, 'backups' bucket (Object Lock COMPLIANCE 30d), and prove 403 DeleteObject
 sudo axonwall-vault-provision --write-config
@@ -74,8 +74,8 @@ sudo axonwall-vault-status
 
 # On control-01 (Machine #1):
 # 4. Copy ONLY the Vault CA cert and read the write-only 'backup-writer' S3 key (NEVER vault-admin)
-sudo scp root@10.0.0.20:/etc/axonwall/certs/ca.crt /etc/axonwall/certs/vault-ca.crt
-ssh root@10.0.0.20 'sudo grep -A4 "backup-writer" /etc/axonwall/vault-s3-credentials.json'`} />
+sudo scp root@10.0.0.20:/etc/eluvixos/certs/ca.crt /etc/eluvixos/certs/vault-ca.crt
+ssh root@10.0.0.20 'sudo grep -A4 "backup-writer" /etc/eluvixos/vault-s3-credentials.json'`} />
 
 <Callout type="warning" title="Keep Root Admin Domains & Credentials Separate">
 Never reuse SSH keys, `vault-admin` credentials, or OpenLDAP SSO accounts from your compute fleet on `vault-01`. Backup clients only ever receive the `backup-writer` keypair, which can upload new snapshots but cannot delete or shorten retention on existing objects.
@@ -121,10 +121,10 @@ If you want HA Kubernetes control plane in this tier, set `cluster-init: true` o
 
 ## Step 4: Stream Config, K3s Etcd & ZFS Snapshots to `vault-01`
 
-Connect client-encrypted Kopia backup jobs on `control-01` (and any local storage datasets on `k3s-store-01..0N`) to `https://10.0.0.20:8333` using `backup-writer` and the pinned `/etc/axonwall/certs/vault-ca.crt`, then run a non-destructive restore drill:
+Connect client-encrypted Kopia backup jobs on `control-01` (and any local storage datasets on `k3s-store-01..0N`) to `https://10.0.0.20:8333` using `backup-writer` and the pinned `/etc/eluvixos/certs/vault-ca.crt`, then run a non-destructive restore drill:
 
 <CodeBlock title="Connect Client-Encrypted Kopia Repository & Test Restore Drill" language="bash" code={`# On control-01: initialize client-encrypted Kopia repo against vault-01 using backup-writer keys
-SSL_CERT_FILE=/etc/axonwall/certs/vault-ca.crt \\
+SSL_CERT_FILE=/etc/eluvixos/certs/vault-ca.crt \\
 kopia repository create s3 \\
   --bucket=backups \\
   --endpoint=10.0.0.20:8333 \\
@@ -133,9 +133,9 @@ kopia repository create s3 \\
   --prefix="midrange-cluster/"
 
 # Snapshot GitOps configs, OpenLDAP LDIF, K3s etcd, and ZFS datasets
-kopia snapshot create /etc/axonwall /var/lib/axonwall /var/lib/rancher/k3s/server/db/snapshots
+kopia snapshot create /etc/eluvixos /var/lib/eluvixos /var/lib/rancher/k3s/server/db/snapshots
 
 # Prove Immutability & Restore: verify restore to /tmp/restore-drill works
-kopia restore latest:/etc/axonwall /tmp/restore-drill && ls -la /tmp/restore-drill`} />
+kopia restore latest:/etc/eluvixos /tmp/restore-drill && ls -la /tmp/restore-drill`} />
 
 **Need zero-single-point-of-failure HA across perimeter switches, bare-metal Edge UKIs, and dual Configuration Masters?** Continue to the [Production Data Center HA & Bare-Metal UKI Guide](/docs/deployment-guides/production-datacenter).

@@ -2,13 +2,13 @@ import { RELEASE_TAG } from '@/lib/release';
 
 # Theme Customization & Repository Ecosystem
 
-Axonwall features an extensible, token-driven theming architecture supporting over 20 curated Web Console palettes—including canonical Solarized, Gruvbox, Catppuccin, and pure OLED black—plus a branded `axonwall` Plymouth graphical boot splash and hardware-level ZFSBootMenu UEFI splash and ANSI boot-console theming via `axonwall-zbm-theme`. Learn how to create custom palettes, publish multi-theme Git repositories, import community themes with 1-click, and brand your appliance boot environment.
+EluvixOS features an extensible, token-driven theming architecture supporting over 20 curated Web Console palettes—including canonical Solarized, Gruvbox, Catppuccin, and pure OLED black—plus a branded `axonwall` Plymouth graphical boot splash and hardware-level ZFSBootMenu UEFI splash and ANSI boot-console theming via `axonwall-zbm-theme`. Learn how to create custom palettes, publish multi-theme Git repositories, import community themes with 1-click, and brand your appliance boot environment.
 
 <a id="architecture"></a>
 
 ## Token-Based Theme Engine
 
-The Axonwall theme engine dynamically computes and injects standard CSS custom properties into `document.documentElement` and the body element. This allows instantaneous theme switching with zero page reload and zero layout shift.
+The EluvixOS theme engine dynamically computes and injects standard CSS custom properties into `document.documentElement` and the body element. This allows instantaneous theme switching with zero page reload and zero layout shift.
 
 **Zero-Flash Hydration**
 
@@ -16,7 +16,7 @@ An early inline hydration script reads the user's stored preference from `localS
 
 **Winnegans Cross-Compatibility**
 
-Dual-emits both Axonwall tokens (`--theme-*`) and Winnegans reading tokens (`--wf-*`) for interoperability across web apps.
+Dual-emits both EluvixOS tokens (`--theme-*`) and Winnegans reading tokens (`--wf-*`) for interoperability across web apps.
 
 **Dynamic Live Tuner**
 
@@ -38,18 +38,18 @@ Users can tweak hex values in real time through the in-app Theme Switcher and sa
 
 ## Authoring a Custom Theme
 
-A custom theme is a standalone JSON file adhering to the `AxonwallTheme` specification. You can create a file from scratch, modify an existing preset, or export directly from the in-app Theme Switcher.
+A custom theme is a standalone JSON file adhering to the `EluvixOSTheme` specification. You can create a file from scratch, modify an existing preset, or export directly from the in-app Theme Switcher.
 
 Example: tactical-nord.json
 
 <CodeBlock language="json" code={`{
-  "$schema": "https://axonwall.com/schemas/theme.json",
+  "$schema": "https://eluvix.com/schemas/theme.json",
   "id": "tactical-nord",
   "name": "Tactical Nord",
   "description": "Arctic polar night palette with aurora teal and frost blue accents",
   "category": "dark-ambient",
   "isDark": true,
-  "author": "Axonwall Community",
+  "author": "EluvixOS Community",
   "version": "1.0.0",
   "colors": {
     "bg": "#2e3440",
@@ -76,7 +76,7 @@ Open the in-app **Theme Switcher** in the top navigation bar, navigate to the **
 
 ## Building a Multi-Theme Repository
 
-You can publish a collection of themes in a standard Git repository (such as GitHub, GitLab, or any public Git host). When users paste your repository URL into the Theme Switcher, Axonwall fetches your catalog index and imports all themes in one click.
+You can publish a collection of themes in a standard Git repository (such as GitHub, GitLab, or any public Git host). When users paste your repository URL into the Theme Switcher, EluvixOS fetches your catalog index and imports all themes in one click.
 
 Recommended Repository Structure
 
@@ -93,10 +93,10 @@ Recommended Repository Structure
 Catalog Manifest Specification (themes.json)
 
 <CodeBlock language="json" code={`{
-  "$schema": "https://axonwall.com/schemas/theme-manifest.json",
+  "$schema": "https://eluvix.com/schemas/theme-manifest.json",
   "name": "Nordic Security Themes",
   "version": "1.0.0",
-  "description": "High-visibility Arctic and nocturnal security themes for Axonwall",
+  "description": "High-visibility Arctic and nocturnal security themes for EluvixOS",
   "homepage": "https://github.com/my-org/my-theme-pack",
   "author": "Security Ops Team",
   "themes": [
@@ -142,14 +142,14 @@ Catalog Manifest Specification (themes.json)
 }`} />
 
 <Callout type="info" title="Automatic GitHub Resolution">
-When a user pastes a GitHub repository URL (such as `https://github.com/my-org/my-theme-pack`), Axonwall automatically resolves the URL to raw GitHub content at `main/themes.json` (falling back to `main/theme.json` if a single theme is hosted).
+When a user pastes a GitHub repository URL (such as `https://github.com/my-org/my-theme-pack`), EluvixOS automatically resolves the URL to raw GitHub content at `main/themes.json` (falling back to `main/theme.json` if a single theme is hosted).
 </Callout>
 
 <a id="importing"></a>
 
 ## Importing & Managing Themes
 
-Both the Axonwall documentation website and the Web Console application embed the identical Theme Switcher. Users have three seamless ways to manage their palettes:
+Both the EluvixOS documentation website and the Web Console application embed the identical Theme Switcher. Users have three seamless ways to manage their palettes:
 
 **1. Local JSON Upload**
 
@@ -167,21 +167,21 @@ Adjust background, card, border, text, and accent colors in the **Color Tuner** 
 
 ## WinnegansFake Cross-Ecosystem Compatibility
 
-Axonwall shares its underlying theme specification with the [Winnegans Research Project](https://github.com/winnegansFake/winnegansFake). Themes authored for Winnegans automatically work in Axonwall, and vice versa.
+EluvixOS shares its underlying theme specification with the [Winnegans Research Project](https://github.com/winnegansFake/winnegansFake). Themes authored for Winnegans automatically work in EluvixOS, and vice versa.
 
 <Callout type="tip" title="Access All 19 Winnegans Palettes">
-All 19 official Winnegans themes—including **Ethan Schoonover's Solarized Dark and Light**, **Pavel Pertsev's Gruvbox**, **Catppuccin (Mocha, Macchiato, Frappé, Latte)**, **Obsidian OLED**, and **Crimson Midnight**—are built directly into Axonwall out-of-the-box.
+All 19 official Winnegans themes—including **Ethan Schoonover's Solarized Dark and Light**, **Pavel Pertsev's Gruvbox**, **Catppuccin (Mocha, Macchiato, Frappé, Latte)**, **Obsidian OLED**, and **Crimson Midnight**—are built directly into EluvixOS out-of-the-box.
 </Callout>
 
 <a id="zbm-boot-theming"></a>
 
 ## ZFSBootMenu UEFI Splash & Boot-Screen Theming
 
-Beyond the browser-based Web Console, Axonwall {RELEASE_TAG} ships `axonwall-zbm-theme` to customize the physical/KVM early-boot environment on ZFS installations. It renders a branded 24-bit UEFI `.splash` BMP image into the ZFSBootMenu v3.1.0 Unified Kernel Image (UKI), configures high-DPI Linux framebuffer console fonts (Terminus / Lat15), applies tactical 16-color ANSI kernel VT palettes, and automatically synchronizes the rebuilt EFI binary across mirrored EFI System Partitions (`/boot/efi` and `/boot/efi-mirror`).
+Beyond the browser-based Web Console, EluvixOS {RELEASE_TAG} ships `axonwall-zbm-theme` to customize the physical/KVM early-boot environment on ZFS installations. It renders a branded 24-bit UEFI `.splash` BMP image into the ZFSBootMenu v3.1.0 Unified Kernel Image (UKI), configures high-DPI Linux framebuffer console fonts (Terminus / Lat15), applies tactical 16-color ANSI kernel VT palettes, and automatically synchronizes the rebuilt EFI binary across mirrored EFI System Partitions (`/boot/efi` and `/boot/efi-mirror`).
 
 **cyber-cyan**
 
-Default Axonwall deep-navy & electric cyan tactical HUD
+Default EluvixOS deep-navy & electric cyan tactical HUD
 
 **emerald-ops**
 
@@ -206,7 +206,7 @@ sudo axonwall-zbm-theme list
 sudo axonwall-zbm-theme apply emerald-ops --font ter-v24b
 
 # Inspect ZFSBootMenu boot environments & snapshot rollback integration
-sudo axonwallctl zbm status`} />
+sudo eluvixctl zbm status`} />
 
 <Callout type="info" title="ZFSBootMenu Boot Environments & Rollback">
 For full details on ZFSBootMenu v3.1.0 boot environment cloning, pre-update ZFS snapshot rollback, and mirrored EFI System Partition redundancy, see the [Hardware Installer, RAID & ZFS Boot Environments](/docs/installer-raid-zfs) documentation.
@@ -216,11 +216,11 @@ For full details on ZFSBootMenu v3.1.0 boot environment cloning, pre-update ZFS 
 
 ## Branded Plymouth Boot Splash (`axonwall`)
 
-From early initramfs handoff right up to the local appliance console (`axonwall-console`), Debian-based Axonwall appliances, live ISOs, and cloud images display the custom `axonwall` Plymouth theme installed under `/usr/share/plymouth/themes/axonwall`.
+From early initramfs handoff right up to the local appliance console (`axonwall-console`), Debian-based EluvixOS appliances, live ISOs, and cloud images display the custom `axonwall` Plymouth theme installed under `/usr/share/plymouth/themes/axonwall`.
 
 **Fortified Crest & 50 Hz Pulse**
 
-Renders the Axonwall neural shield mounted on a fortified obsidian brick wall with crossed battle axes in front and a 50 Hz emerald-cyan breathing glow behind the core emblem.
+Renders the EluvixOS neural shield mounted on a fortified obsidian brick wall with crossed battle axes in front and a 50 Hz emerald-cyan breathing glow behind the core emblem.
 
 **LUKS2 Passphrase & FSCK Progress**
 
@@ -234,7 +234,7 @@ Boots with `plymouth.ignore-serial-consoles` and `console=ttyS0,115200 console=t
 plymouth-set-default-theme --list
 plymouth-set-default-theme
 
-# Re-apply the branded Axonwall splash theme and regenerate initramfs across installed kernels
+# Re-apply the branded EluvixOS splash theme and regenerate initramfs across installed kernels
 sudo plymouth-set-default-theme axonwall -R`} />
 
 <Callout type="tip" title="Toggle Live Boot Logs Any Time">

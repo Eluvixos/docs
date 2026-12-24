@@ -1,18 +1,18 @@
 # Threat Defense & DNS Intelligence
 
-Axonwall implements a multi-layered perimeter security engine combining core XDP volumetric flood mitigation, dynamic `nftables` IP blocklist & GeoIP sets, an autonomous `Unbound RPZ` DNS sinkhole, opt-in **Fail2ban** extensible service banning (`fail2ban`), plus opt-in Suricata 7+ IPS (`suricata-ids`) and CrowdSec (`crowdsec-bouncer`) via the `enterprise-ngfw` Starter Pack.
+EluvixOS implements a multi-layered perimeter security engine combining core XDP volumetric flood mitigation, dynamic `nftables` IP blocklist & GeoIP sets, an autonomous `Unbound RPZ` DNS sinkhole, opt-in **Fail2ban** extensible service banning (`fail2ban`), plus opt-in Suricata 7+ IPS (`suricata-ids`) and CrowdSec (`crowdsec-bouncer`) via the `enterprise-ngfw` Starter Pack.
 
 <a id="threat-feeds"></a>
 
 ## Dynamic Threat Feeds, XDP DDoS Drop & nftables Interval Sets
 
-Traditional firewalls update aliases by reloading thousands of individual packet filter rules, exhausting CPU and causing micro-outages. Axonwall combines Ring-0 **Dual-Stack IPv4/IPv6 + 802.1Q/802.1ad QinQ VLAN XDP fast-drop** (autonomously dropping external flood source IPs exceeding `50,000 pps` or monotonic TTL-bounded `blocklist_map` / `blocklist6_map` entries in driver NIC memory before `sk_buff` allocation) with aggregated intelligence feeds (Spamhaus DROP, AbuseIPDB, FireHOL, Emerging Threats) compiled into high-performance Linux kernel `interval sets`.
+Traditional firewalls update aliases by reloading thousands of individual packet filter rules, exhausting CPU and causing micro-outages. EluvixOS combines Ring-0 **Dual-Stack IPv4/IPv6 + 802.1Q/802.1ad QinQ VLAN XDP fast-drop** (autonomously dropping external flood source IPs exceeding `50,000 pps` or monotonic TTL-bounded `blocklist_map` / `blocklist6_map` entries in driver NIC memory before `sk_buff` allocation) with aggregated intelligence feeds (Spamhaus DROP, AbuseIPDB, FireHOL, Emerging Threats) compiled into high-performance Linux kernel `interval sets`.
 
 <a id="cidr-optimization"></a>
 
 ### CIDR Normalization & Interval Minimization
 
-Raw threat feeds frequently contain redundant, overlapping, or fragmented IP allocations. Axonwall's feed compiler runs an intelligent normalization algorithm:
+Raw threat feeds frequently contain redundant, overlapping, or fragmented IP allocations. EluvixOS's feed compiler runs an intelligent normalization algorithm:
 
 - **Syntax Sanitization:** Validates IPv4 and IPv6 CIDRs, dropping malformed entries.
 - **Subsumption Pruning:** Automatically collapses child subnets into parent CIDRs (e.g., `198.51.100.0/24` absorbs `198.51.100.128/25` ).
@@ -43,15 +43,15 @@ Raw threat feeds frequently contain redundant, overlapping, or fragmented IP all
 
 ## DNS Sinkhole & Unbound RPZ Compiler
 
-Malware, phishing, and ad-tracking domains are neutralized at the DNS query resolution stage before any TCP/UDP connection can be initialized. Configured under `dns.blocklist` in `/etc/axonwall/services.yaml`, Axonwall compiles domain blocklists into native **Response Policy Zone (RPZ)** format according to RFC 7766.
+Malware, phishing, and ad-tracking domains are neutralized at the DNS query resolution stage before any TCP/UDP connection can be initialized. Configured under `dns.blocklist` in `/etc/eluvixos/services.yaml`, EluvixOS compiles domain blocklists into native **Response Policy Zone (RPZ)** format according to RFC 7766.
 
 <a id="subdomain-pruning"></a>
 
 ### Subdomain Pruning Optimization
 
-Public blocklists often contain hundreds of thousands of redundant subdomains (e.g. `tracker.ads.evil.com` alongside `evil.com`). Axonwall's RPZ compiler prunes these redundant entries, reducing memory consumption by over 65%:
+Public blocklists often contain hundreds of thousands of redundant subdomains (e.g. `tracker.ads.evil.com` alongside `evil.com`). EluvixOS's RPZ compiler prunes these redundant entries, reducing memory consumption by over 65%:
 
-<CodeBlock title="/etc/axonwall/services.yaml — Unbound DNS Blocklist & RPZ Sinkhole" language="yaml" code={`dns:
+<CodeBlock title="/etc/eluvixos/services.yaml — Unbound DNS Blocklist & RPZ Sinkhole" language="yaml" code={`dns:
   enabled: true
   dnssec: true
   blocklist:
@@ -91,12 +91,12 @@ phishing-login.net CNAME .
 *.phishing-login.net CNAME .`} />
 
 <Callout type="tip" title="Unbound Integration">
-Axonwall configures Unbound with `module-config: "respip validator iterator"`, allowing microsecond local interception without external upstream DNS latency.
+EluvixOS configures Unbound with `module-config: "respip validator iterator"`, allowing microsecond local interception without external upstream DNS latency.
 </Callout>
 
 <a id="suricata-crowdsec"></a>
 
-## Suricata 7+ IPS, CrowdSec & GeoIP (/etc/axonwall/security.yaml)
+## Suricata 7+ IPS, CrowdSec & GeoIP (/etc/eluvixos/security.yaml)
 
 ### Suricata 7+ Deep Packet Inspection
 
@@ -106,7 +106,7 @@ Operates in inline IPS or IDS mode utilizing Linux AF_PACKET multi-queue ring bu
 
 Analyzes authentication logs and firewall drop events using behavioral heuristics (SSH brute-force, web port scanning, API credential stuffing) and injects dynamic remediation bans directly into `nftables` sets.
 
-<CodeBlock title="/etc/axonwall/security.yaml — Suricata IPS, CrowdSec & GeoIP Policy" language="yaml" code={`suricata:
+<CodeBlock title="/etc/eluvixos/security.yaml — Suricata IPS, CrowdSec & GeoIP Policy" language="yaml" code={`suricata:
   enabled: true
   mode: ips
   interfaces:
@@ -137,5 +137,5 @@ geoip:
 Enable the `fail2ban` plugin to protect core appliance services (`sshd`, `axonwall-console`, `axonwall-controller`, `recidive`) alongside enabled plugin jails (`axonwall-slapd` for `directory-ldap`, `axonwall-headscale` for `headscale`, `haproxy-http-auth` for `haproxy`, and `postfix`/`postfix-sasl` for `mail-gateway`). The compiler renders `/etc/fail2ban/jail.d/axonwall.conf` and `/etc/fail2ban/filter.d/axonwall-*.conf` with matching `banaction` policies (`nftables-multiport`/`nftables-allports` or `iptables-multiport`/`iptables-allports`), `recidive` repeat-offender enforcement, `jailOverrides`, and live ban/unban control via `/api/v1/security/fail2ban`.
 
 <Callout type="info" title="Autonomous AI Tactical Leases &amp; Ring-0 XDP Fast-Drop via MCP">
-Security operations agents and LLM SecOps workflows can issue both **TTL-bounded nftables IP blackhole / DNS sinkhole leases** and **pre-sk_buff Dual-Stack IPv4/IPv6 + LPM Trie CIDR XDP_DROP bans** (`mcp_xdp_fast_drop` / `axonwallctl ebpf xdp-drop`) with built-in RFC 1918 & management-session anti-lockout guards through the 25-tool Axonwall MCP server. See [/docs/mcp-ai-control](/docs/mcp-ai-control) for full tool schemas and lease lifecycles.
+Security operations agents and LLM SecOps workflows can issue both **TTL-bounded nftables IP blackhole / DNS sinkhole leases** and **pre-sk_buff Dual-Stack IPv4/IPv6 + LPM Trie CIDR XDP_DROP bans** (`mcp_xdp_fast_drop` / `eluvixctl ebpf xdp-drop`) with built-in RFC 1918 & management-session anti-lockout guards through the 25-tool EluvixOS MCP server. See [/docs/mcp-ai-control](/docs/mcp-ai-control) for full tool schemas and lease lifecycles.
 </Callout>

@@ -1,12 +1,12 @@
-# Sidebar manifest for the Axonwall docs.
+# Sidebar manifest for the EluvixOS docs.
 #
 # Generated from axonwall.com's DocsSidebar.tsx (extract-nav.mjs) so the
 # sidebar and nav.yaml cannot drift. Entries with `status: live` have an
 # MDX file under src/content/docs/ and a route under src/app/<slug>/.
 # Entries with `status: planned` have no MDX file yet; they are filled
-# in by the content-migration PRs. Slugs are the axonwall.com/docs path
+# in by the content-migration PRs. Slugs are the docs.eluvix.com path
 # segment, so the canonical URL of a guide is
-# https://axonwall.com/docs/<slug>. Anchors are the <a id="..."></a>
+# https://docs.eluvix.com/<slug>. Anchors are the <a id="..."></a>
 # targets inside the guide's MDX file.
 #
 # Sections mirror the site's DocsSidebar; the four monorepo-only guides
@@ -115,7 +115,7 @@ sections:
         slug: "architecture"
         anchor: "ab-dual-root"
         status: live
-      - title: "Privileged Go Daemon (axonwalld)"
+      - title: "Privileged Go Daemon (eluvixd)"
         slug: "architecture"
         anchor: "daemon"
         status: live

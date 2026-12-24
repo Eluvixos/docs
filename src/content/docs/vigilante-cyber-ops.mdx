@@ -1,6 +1,6 @@
 # Vigilante Cyber Defense, Autonomous SOC & Active SOAR
 
-The `core-vigilante` Core Role turns your Axonwall appliance into an autonomous Security Operations Center (SOC), kernel-enforced SOAR responder, deception honeynet, and forensic evidence vault. Configured declaratively in `/etc/axonwall/vigilante.yaml` (with automatic `core-k3s` dependency activation), Vigilante fuses network IDS/NSM sensors, eBPF runtime detection, multi-agent AI triage, and cryptographic chain-of-custody storage.
+The `core-vigilante` Core Role turns your EluvixOS appliance into an autonomous Security Operations Center (SOC), kernel-enforced SOAR responder, deception honeynet, and forensic evidence vault. Configured declaratively in `/etc/eluvixos/vigilante.yaml` (with automatic `core-k3s` dependency activation), Vigilante fuses network IDS/NSM sensors, eBPF runtime detection, multi-agent AI triage, and cryptographic chain-of-custody storage.
 
 <a id="battlestation"></a>
 
@@ -62,18 +62,18 @@ Places hidden canary bait files in NAS shares (`ransomwareCanaryDirs`, e.g. `/mn
 
 `ProvisionEvidenceVault` provisions a dedicated `zstd`-compressed OpenZFS dataset (`<zfsPool>/vigilante-evidence`) and strictly verifies that the dataset is mounted before writing forensic artifacts—refusing to silently spill sensitive captures onto the root filesystem:
 
-- **SHA-256 Merkle Chain-of-Custody Ledger & GPG Signing (`merkleLedgerEnabled: true`)** Every captured PCAP ring segment, carved Zeek payload ( `carved/` ), memory/process lineage snapshot, and SOAR action is hashed into an append-only SHA-256 Merkle tree under `ledger/` , optionally signed with an offline-escrowed GPG key ( `gpgEnabled` / `gpgKeyId` ), and packaged as RFC 3161 timestamped court-ready evidence bundles or replicated to Axonwall Vault WORM S3 object lock.
+- **SHA-256 Merkle Chain-of-Custody Ledger & GPG Signing (`merkleLedgerEnabled: true`)** Every captured PCAP ring segment, carved Zeek payload ( `carved/` ), memory/process lineage snapshot, and SOAR action is hashed into an append-only SHA-256 Merkle tree under `ledger/` , optionally signed with an offline-escrowed GPG key ( `gpgEnabled` / `gpgKeyId` ), and packaged as RFC 3161 timestamped court-ready evidence bundles or replicated to EluvixOS Vault WORM S3 object lock.
 - **Embedded SQLite / DuckDB Security Data Lake (`dataLakeBackend`)** Select lightweight transactional `sqlite` or vectorized columnar `duckdb` under `datalake/` for high-speed Sigma rule hunting across millions of normalized Suricata EVE, Zeek, Falco, K3s audit, and OpenLDAP authentication events.
 
 <a id="federation-mcp"></a>
 
 ## 5. Multi-Node Federation, LDAP RBAC & Vigilante MCP Server
 
-Vigilante integrates natively with Axonwall's multi-site fleet mesh, embedded OpenLDAP directory, and autonomous AI tooling:
+Vigilante integrates natively with EluvixOS's multi-site fleet mesh, embedded OpenLDAP directory, and autonomous AI tooling:
 
 **Peer SOC Threat Federation**
 
-Enable `federation.enabled` to exchange signed IOCs and active C2 blocklists across peer Axonwall SOC nodes (`autoIngestPeerBlocks: true`) so a compromise detected at one branch immunizes the entire enterprise fleet.
+Enable `federation.enabled` to exchange signed IOCs and active C2 blocklists across peer EluvixOS SOC nodes (`autoIngestPeerBlocks: true`) so a compromise detected at one branch immunizes the entire enterprise fleet.
 
 **Zero-Touch OpenLDAP RBAC**
 
@@ -83,7 +83,7 @@ Automatically provisions service account `svc-vigilante` and POSIX groups `vigil
 
 Exposes **18 static resources**, **5 URI templates**, and **106 specialized cyber-ops tools** covering Sigma hunting, MITRE ATT&CK Purple Team atomic simulations, kCTF range scoring, BloodHound path queries, and forensic evidence sealing.
 
-<CodeBlock title="/etc/axonwall/vigilante.yaml" language="yaml" code={`vigilante:
+<CodeBlock title="/etc/eluvixos/vigilante.yaml" language="yaml" code={`vigilante:
   enabled: true
   posture: "hybrid"
   domain: "soc.axonwall.local"
