@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Build the standalone, on-demand Offline Documentation Portal tarball
 # (eluvixos-docs-<version>.tar.gz + eluvixos-docs-latest.tar.gz + .sha256)
-# from this repo's own MDX content (axonwall/docs) in a clean temporary
+# from this repo's own MDX content (Eluvixos/docs) in a clean temporary
 # directory, without ever modifying the working tree.
 #
 # The bundle is the docs portal as served by the appliance console under

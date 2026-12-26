@@ -1,6 +1,6 @@
 # Custom plugin repos
 
-EluvixOS plugins live in repositories, not just in the monorepo. The official plugin repo is [axonwall/plugins](https://github.com/Eluvixos/plugins), and you can publish your own **custom plugin repo** — a Git repository containing a `catalog.json` and one `plugin.json` per plugin — and share it with other EluvixOS users. Plugins are declarative data compiled in twice, plus code: there is no runtime plugin loader, so a custom repo is consumed at build time and its plugins are compiled into an image like the official ones.
+EluvixOS plugins live in repositories, not just in the monorepo. The official plugin repo is [Eluvixos/plugins](https://github.com/Eluvixos/plugins), and you can publish your own **custom plugin repo** — a Git repository containing a `catalog.json` and one `plugin.json` per plugin — and share it with other EluvixOS users. Plugins are declarative data compiled in twice, plus code: there is no runtime plugin loader, so a custom repo is consumed at build time and its plugins are compiled into an image like the official ones.
 
 ## How custom plugin repos work
 
@@ -40,10 +40,10 @@ are first-wins plus a surfaced warning — never a silent overwrite. See
 
 The fastest way to start is the worked example:
 
-- [axonwall/example_plugins](https://github.com/axonwall/example_plugins) — a complete custom plugin repo with one real demo plugin (`example-hello`), a catalog, a validator, and CI.
-- [Adding a custom plugin repo](https://github.com/axonwall/example_plugins/blob/main/docs/adding-a-custom-plugin-repo.md) — the authoring guide: layout, manifest fields, signing and trust, validation, updates, and the offline story.
-- [SPEC.md](https://github.com/axonwall/example_plugins/blob/main/SPEC.md) — the normative specification of the custom plugin repo format.
-- [axonwall/plugins](https://github.com/Eluvixos/plugins) — the official plugin repo, and its [plugin contract](https://github.com/Eluvixos/plugins/blob/main/docs/plugin-contract.md), the interface every plugin must satisfy.
+- [Eluvixos/example_plugins](https://github.com/Eluvixos/example_plugins) — a complete custom plugin repo with one real demo plugin (`example-hello`), a catalog, a validator, and CI.
+- [Adding a custom plugin repo](https://github.com/Eluvixos/example_plugins/blob/main/docs/adding-a-custom-plugin-repo.md) — the authoring guide: layout, manifest fields, signing and trust, validation, updates, and the offline story.
+- [SPEC.md](https://github.com/Eluvixos/example_plugins/blob/main/SPEC.md) — the normative specification of the custom plugin repo format.
+- [Eluvixos/plugins](https://github.com/Eluvixos/plugins) — the official plugin repo, and its [plugin contract](https://github.com/Eluvixos/plugins/blob/main/docs/plugin-contract.md), the interface every plugin must satisfy.
 
 <Callout type="warning" title="Status: repo-authoring is ready, registration is coming">
 The repo format, the schema, the validator, the example, and this specification are all done. The appliance-side registration facility — adding a repo in DesiredState (`pluginRepos[]`), the console UI, and daemon polling for updates — is designed but **not yet built**. So today you can author and validate a custom plugin repo; registering it on an appliance is coming.
