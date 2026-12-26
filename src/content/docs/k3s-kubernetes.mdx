@@ -195,7 +195,7 @@ Dedicated `k3s-storage` appliances can deploy the bundled `deploy/k8s/helm/axonw
 
 ## Sharing Port 443 with HAProxy & Edge SNI Multiplexing (`/routing/haproxy`)
 
-When an AxonWall edge node runs both local HTTPS services (such as Caddy for `portal.axonwall.com`, `mesh.axonwall.com`, `vox.axonwall.com`, and `watch.axonwall.com`) and K3s `ingress-nginx`, use **Routing → HAProxy & Edge 443** (`/routing/haproxy`) to put HAProxy in charge of `:443`:
+When an EluvixOS edge node runs both local HTTPS services (such as Caddy for `portal.axonwall.com`, `mesh.axonwall.com`, `vox.axonwall.com`, and `watch.axonwall.com`) and K3s `ingress-nginx`, use **Routing → HAProxy & Edge 443** (`/routing/haproxy`) to put HAProxy in charge of `:443`:
 
 1. Click **Load Edge 443 Preset** to configure HAProxy in `mode tcp` with SNI inspection (`req.ssl_hello_type 1`), routing Caddy hostnames (`mesh.axonwall.com`, `vox.axonwall.com`) to `127.0.0.1:8443` and forwarding all other `:443` traffic (including `portal.axonwall.com` and `watch.axonwall.com`) to `ingress-nginx-controller` (`127.0.0.1:31121`).
 2. **Automatic Traefik `ClusterIP` Coexistence**: Whenever HAProxy binds `:80` or `:443`, `eluvixd` automatically emits `/var/lib/rancher/k3s/server/manifests/axonwall-traefik-config.yaml` (`HelmChartConfig`) switching K3s Traefik to `type: ClusterIP` so Klipper `ServiceLB` cannot hijack port `443` via `PREROUTING` DNAT. Bundled monitoring and service manifests align on `ingressClassName: traefik`.

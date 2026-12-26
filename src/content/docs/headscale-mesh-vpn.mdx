@@ -156,11 +156,11 @@ sudo tailscale up --login-server='https://headscale.example.com:8443' --accept-r
 
 ## Multi-Connection WireGuard & `.conf` Import (`/vpn/wireguard`)
 
-To connect an AxonWall node to external WireGuard endpoints (such as a remote Eluvix server) alongside `wg0` and K3s `flannel-wg`:
+To connect an EluvixOS node to external WireGuard endpoints (such as a remote Eluvix server) alongside `wg0` and K3s `flannel-wg`:
 
 - Open **VPN → WireGuard VPN** (`/vpn/wireguard`) → **Additional WireGuard Connections**.
 - Upload or paste a standard `wg-quick` `.conf` file into `wg1`–`wg99` and click **Parse, Import & Apply**.
-- AxonWall automatically strips `DNS` directives (to protect `/etc/resolv.conf`), joins multi-`Address` lines, preserves `Table`, defaults imported client tunnels (`role: client`) to outbound masquerade-only isolation, and warns if `AllowedIPs` contains `0.0.0.0/0` or `ListenPort = 51820`.
+- EluvixOS automatically strips `DNS` directives (to protect `/etc/resolv.conf`), joins multi-`Address` lines, preserves `Table`, defaults imported client tunnels (`role: client`) to outbound masquerade-only isolation, and warns if `AllowedIPs` contains `0.0.0.0/0` or `ListenPort = 51820`.
 
 ---
 

@@ -130,7 +130,7 @@ Configured under `hostedEdge:` in `/etc/eluvixos/virt.yaml`. An EluvixOS host bi
 
 ## 5. Two-Tier WAN-Dedicated UKI Perimeter & Internal HA Masters
 
-In multi-host production deployments (such as two primary Proxmox/bare-metal hypervisors plus an optional third emergency/break-glass hypervisor), **keep Edge UKIs dedicated exclusively to WAN processing, filtering, routing, and WAN VIP ownership**, while full AxonWall Hub appliances manage the internal LAN HA VIP and internal services:
+In multi-host production deployments (such as two primary Proxmox/bare-metal hypervisors plus an optional third emergency/break-glass hypervisor), **keep Edge UKIs dedicated exclusively to WAN processing, filtering, routing, and WAN VIP ownership**, while full EluvixOS Hub appliances manage the internal LAN HA VIP and internal services:
 
 ```text
   Untrusted WAN (VRRP WAN VIP, e.g. 148.135.193.200/27)
@@ -144,12 +144,12 @@ In multi-host production deployments (such as two primary Proxmox/bare-metal hyp
                      ▼
   Internal LAN HA VIP (e.g. 10.80.0.200/24)
          │
-         ├──► [Full AxonWall Master]  (Hypervisor A — Fleet Hub, Kea, Unbound, K3s/Ingress)
-         └──► [Full AxonWall Backup]  (Hypervisor B — Stateful HA sync & standby master)
+         ├──► [Full EluvixOS Master]  (Hypervisor A — Fleet Hub, Kea, Unbound, K3s/Ingress)
+         └──► [Full EluvixOS Backup]  (Hypervisor B — Stateful HA sync & standby master)
 ```
 
-- **Dedicated WAN Security Boundary**: Edge UKIs never host Kubernetes workloads, management UIs, databases, or DHCP/DNS servers. Untrusted WAN packets hit a `CONFIG_MODULES=n`, zero-shell RAM kernel first, while full AxonWall appliances sit completely behind the perimeter on the internal LAN.
-- **Independent Two-Tier HA Failover**: The WAN tier (VRRP/Keepalived on the Edge UKIs, e.g. priorities `200` and `175`) and the internal LAN tier (VRRP HA VIP across full AxonWall hosts) fail over independently.
+- **Dedicated WAN Security Boundary**: Edge UKIs never host Kubernetes workloads, management UIs, databases, or DHCP/DNS servers. Untrusted WAN packets hit a `CONFIG_MODULES=n`, zero-shell RAM kernel first, while full EluvixOS appliances sit completely behind the perimeter on the internal LAN.
+- **Independent Two-Tier HA Failover**: The WAN tier (VRRP/Keepalived on the Edge UKIs, e.g. priorities `200` and `175`) and the internal LAN tier (VRRP HA VIP across full EluvixOS hosts) fail over independently.
 - **Exposure Matrix (`/fleet/exposure-matrix`)**: Instead of dual-homing internal hosts or creating DNAT hairpin loops, select which services hosted behind the internal LAN HA VIP are published to the internet (`443` HTTPS / K3s Ingress, `80` ACME HTTP-01, `51821` WireGuard, `41641` Tailscale/Rosenpass, etc.). The Hub synthesizes matching `nftables` DNAT + SNAT rulesets onto the WAN UKIs automatically.
 - **Break-Glass Route**: Placing a minimal third UKI on an independent host provides an out-of-band emergency administrative entry point if the primary two hypervisors or their LAN HA masters go offline.
 
@@ -157,7 +157,7 @@ In multi-host production deployments (such as two primary Proxmox/bare-metal hyp
 
 ## 6. Universal ISO `edge-uki` A/B Installer
 
-Although the running Edge UKI OS has zero shell and boots monolithically into RAM, you can provision bare-metal servers or VMs onto redundant A/B UEFI partitions directly from the AxonWall Universal Live ISO (`axonwall-install` TUI or CLI):
+Although the running Edge UKI OS has zero shell and boots monolithically into RAM, you can provision bare-metal servers or VMs onto redundant A/B UEFI partitions directly from the EluvixOS Universal Live ISO (`axonwall-install` TUI or CLI):
 
 ### A/B Partition Layouts
 
@@ -168,7 +168,7 @@ Although the running Edge UKI OS has zero shell and boots monolithically into RA
 
 ### Single-Disk & Multi-Disk Mirroring + Image Sources
 
-- **Single or Multi-Disk (`1..N`) Targets**: Pass a single target disk (e.g., `/dev/nvme0n1` or `/dev/vda`) or multiple disks (`/dev/sda,/dev/sdb`). The installer formats all target disks identically, writes both Slot A and Slot B `.efi` images plus `cidata` across each disk, and registers ordered UEFI NVRAM boot entries via `efibootmgr` (`AxonWall Edge A (Primary)` followed by `AxonWall Edge B (Fallback)`).
+- **Single or Multi-Disk (`1..N`) Targets**: Pass a single target disk (e.g., `/dev/nvme0n1` or `/dev/vda`) or multiple disks (`/dev/sda,/dev/sdb`). The installer formats all target disks identically, writes both Slot A and Slot B `.efi` images plus `cidata` across each disk, and registers ordered UEFI NVRAM boot entries via `efibootmgr` (`Axonwall Edge A (Primary)` followed by `Axonwall Edge B (Fallback)`).
 - **Network Download (`--uki-source hub` / `release`)**: Downloads either a custom Hub-built `.efi` image via 6-digit pairing or the signed official release image for your selected SKU.
 - **Attached Device / Air-Gapped Local `.efi` (`--uki-source device`)**: Reads a prebuilt or custom `.efi` file directly from an attached USB stick, ISO media, or local block device—verifying its PE header and SHA-256 digest before flashing both A and B slots.
 
@@ -193,7 +193,7 @@ axonwall-install --mode edge-uki \\
 
 Bootstrapping a new Edge UKI from the Universal Live ISO does not require manually copying CA certificates, tokens, or `.efi` files over SSH:
 
-1. **Generate Code in AxonWall Web UI**: Open **Fleet → Edge Satellites** (`/fleet`) or **Fleet → Exposure Matrix** (`/fleet/exposure-matrix`) and click **Pair Edge UKI** (`POST /api/v1/fleet/pair/uki`). The Hub creates a single-use, 10-minute `NNN-NNN` pairing code bound to the target node ID, WAN/LAN/VRRP role config, and selected `.efi` artifact.
+1. **Generate Code in EluvixOS Web UI**: Open **Fleet → Edge Satellites** (`/fleet`) or **Fleet → Exposure Matrix** (`/fleet/exposure-matrix`) and click **Pair Edge UKI** (`POST /api/v1/fleet/pair/uki`). The Hub creates a single-use, 10-minute `NNN-NNN` pairing code bound to the target node ID, WAN/LAN/VRRP role config, and selected `.efi` artifact.
 2. **Enter Code in Live ISO Installer**: Boot the Universal Live ISO on the target VM or server and choose **`[B] Pair w/ 6-Digit Code`** in `axonwall-install` (or pass `--pair-code NNN-NNN --hub <url>`).
 3. **Verify TLS SAS Fingerprint**: Both the Web UI modal and the installer TUI compute and display the same 6-hex-character **TLS Short Authentication String (SAS)** derived from the Hub TLS certificate SHA-256 (`POST /api/v1/fleet/pair/redeem`) so the operator can verify there is no MITM before accepting credentials.
 4. **Automatic Credential & Image Staging**: Upon confirmation, the installer receives the Fleet CA (`ca.crt`), client mTLS certificate and key (`client.crt`, `client.key`), pre-rendered `#cloud-config` (`user-data` / `network-config`), and streams the Hub's `.efi` artifact directly into the A/B EFI partitions.
@@ -222,7 +222,7 @@ Combine reusable kernel/protocol feature fragments on top of any hardware SKU:
 
 ### Plugin `edgeUki` Contributions & PID 1 Companion Supervision
 
-- **Declarative Plugin Bundles**: AxonWall plugins can register an `edgeUki` manifest block contributing Kconfig snippets, static companion binaries, and declarative supervisor specs (`nut-ups`, `rosenpass`, `coroot-ebpf-apm`, `frr-routing` ship built-in contributions).
+- **Declarative Plugin Bundles**: EluvixOS plugins can register an `edgeUki` manifest block contributing Kconfig snippets, static companion binaries, and declarative supervisor specs (`nut-ups`, `rosenpass`, `coroot-ebpf-apm`, `frr-routing` ship built-in contributions).
 - **Custom Kconfig & Static Binaries (`--kconfig`, `--include-bin`, `--recipe-json`)**: Inject custom kernel options or static companion daemons. The builder strictly rejects `CONFIG_MODULES=y` (and `=m`) so loadable kernel modules remain impossible even in custom builds.
 - **Zero-Shell `CompanionSupervisor` & Manifest**: At build time, `build-edge-uki.sh` embeds `/etc/eluvixos/uki-manifest.json` inside the initramfs. On boot, Go PID 1's `CompanionSupervisor` launches registered static binaries directly via `exec` (zero shell), monitors their health with exponential backoff restarts, and reports active companion states in Hub telemetry.
 

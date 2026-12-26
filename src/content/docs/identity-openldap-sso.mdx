@@ -125,7 +125,7 @@ Create and audit OpenLDAP users, upload `sshPublicKey` credentials, inspect live
 
 ## Unified Password Policy, One-Time Reset Links & DeckNexus Port-Knock Stealth
 
-AxonWall manages credential policy centrally at **Threat Defense -> Password Policy & Reset** (`/security/password-policy`):
+EluvixOS manages credential policy centrally at **Threat Defense -> Password Policy & Reset** (`/security/password-policy`):
 
 - **Force Reset on Admin Change (`forceResetOnAdminChange`, default `true`)**: Admin-initiated password resets set `pwdReset: TRUE` in OpenLDAP and require the user to set a new compliant password on next login.
 - **One-Time DeckNexus Reset Links**: Administrators can mint single-use, SHA-256-hashed reset links (`https://<decknexus.domain>/reset-password?token=...`) with configurable TTL (`resetLinkTtlMinutes`, default `30`).
