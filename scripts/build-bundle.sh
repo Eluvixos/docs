@@ -66,7 +66,7 @@ trap 'rm -rf "${WORK}"' EXIT
 
 # Copy the app source (excluding the Pages CNAME — it is not part of the
 # bundle; the deployment-guide PNGs under public/docs are copied).
-cp -a "${REPO_ROOT}/package.json" "${REPO_ROOT}/postcss.config.mjs" "${REPO_ROOT}/tsconfig.json" "${REPO_ROOT}/mdx-components.tsx" "${REPO_ROOT}/nav.yaml" "${WORK}/"
+cp -a "${REPO_ROOT}/package.json" "${REPO_ROOT}/postcss.config.mjs" "${REPO_ROOT}/tsconfig.json" "${REPO_ROOT}/mdx-components.tsx" "${REPO_ROOT}/mdx.d.ts" "${REPO_ROOT}/nav.yaml" "${WORK}/"
 cp -a "${REPO_ROOT}/src" "${WORK}/src"
 mkdir -p "${WORK}/public"
 if [[ -d "${REPO_ROOT}/public/docs" ]]; then
@@ -170,7 +170,10 @@ EOF
 echo "[docs-bundle] Exporting static offline documentation bundle (v${VERSION})..."
 (
   cd "${WORK}"
-  NEXT_TELEMETRY_DISABLED=1 ./node_modules/.bin/next build >/dev/null
+  # Next 16 defaults to Turbopack, which cannot resolve the next package
+  # through the symlinked node_modules outside this temp root; webpack
+  # (the Next 15 bundler) handles it.
+  NEXT_TELEMETRY_DISABLED=1 ./node_modules/.bin/next build --webpack >/dev/null
 )
 
 if [[ ! -f "${WORK}/out/docs/index.html" ]]; then
