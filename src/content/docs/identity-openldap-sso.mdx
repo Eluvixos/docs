@@ -131,3 +131,12 @@ EluvixOS manages credential policy centrally at **Threat Defense -> Password Pol
 - **One-Time DeckNexus Reset Links**: Administrators can mint single-use, SHA-256-hashed reset links (`https://<decknexus.domain>/reset-password?token=...`) with configurable TTL (`resetLinkTtlMinutes`, default `30`).
 - **DeckNexus `nftables` Port-Knock Stealth**: Enabling `decknexus.portKnock` hides WAN `TCP/443` behind a 2–5 port TCP/UDP knock sequence using dynamic timeout `nftables` sets (`decknexus_knock_s1..N-1`, `decknexus_knock_allowed`).
 - **Multi-Provider Sync**: Compiles and syncs unified rules across **EluvixOS Core**, **OpenLDAP (`ppolicy`)**, **FreeIPA (`krbPwdPolicy`)**, **Keycloak** (Realm `passwordPolicy` + LDAP Federation), **Authelia**, and **Linux PAM (`pwquality.conf` / `faillock.conf`)**.
+
+## High Availability Service Account Protection & mTLS Secret Sync
+
+In multi-node HA topologies, `eluvixd` (`axonwalld`) enforces active-`MASTER` authority over OpenLDAP service-account mutations and keeps shared credentials converged across peers:
+
+- **Early HA Authority Seeding**: At daemon startup, `ha_config.json` is seeded into `DirectoryManager` before `EnsureDaemonBind()` runs, and `haEngine.ApplyFromJSON()` runs before `vigilante`, `netbox`, and `librenms` startup reconciliation.
+- **`BACKUP`/Fenced Write Protection**: `EnsureAllDefaultPluginLDAPIntegrations()`, `EnsureDaemonBind()`, `RotateDaemonBindCredential()`, `RotatePluginBindingSecret()`, and the OpenLDAP mutation paths in `EnsurePluginLDAPIntegration()` never overwrite `ou=services` accounts or groups on non-master or fenced nodes. Already-valid service binds skip redundant `ldapmodify` password replacements.
+- **DeckNexus Single Secret Source of Truth**: When `/etc/eluvixos/decknexus/ldap-bind.secret` exists, `EnsurePluginLDAPIntegration("decknexus", ...)` mirrors it into `/var/lib/eluvixos/secrets/ldap/plugins/decknexus.pw` and `/etc/eluvixos/ldap-plugins/decknexus.{json,env}` instead of minting a conflicting random password.
+- **mTLS-Only Service Secret Sync (`/api/v1/sync/service-secrets`)**: `BACKUP` nodes pull checksum- and signature-verified LDAP plugin secrets, binding files, `decknexus` bind secret, and `{netbox,librenms}/secrets.json` from the active `MASTER` strictly over mTLS (plain HTTP is refused).
