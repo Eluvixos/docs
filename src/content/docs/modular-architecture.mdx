@@ -62,7 +62,7 @@ Beyond the 5 Core Roles, EluvixOS includes **42 first-party opt-in extension plu
 
 - `enterprise-ngfw` — Suricata IDS/IPS ( `suricata-ids` ), CrowdSec ( `crowdsec-bouncer` ), FRRouting ( `frr-routing` ), High Availability ( `high-availability` ), OpenLDAP/SSSD ( `directory-ldap` ) & Etckeeper ( `etckeeper-audit` )
 - `remote-access-vpn` — OpenVPN ( `openvpn` ), strongSwan IPsec ( `ipsec-strongswan` ), Headscale Mesh ( `headscale` ) & Rosenpass PQ-PSK ( `rosenpass` )
-- `operator-diagnostics` — Zsh/Neovim/Tmux Workstation ( `cli-workstation` ), Packet Diagnostics ( `packet-diagnostics` ), Web Terminal ( `web-terminal` ) & Etckeeper Audit ( `etckeeper-audit` )
+- `operator-diagnostics` — Zsh/Neovim/Tmux/Byobu Workstation ( `cli-workstation` ), Packet Diagnostics ( `packet-diagnostics` ), Web Terminal ( `web-terminal` ) & Etckeeper Audit ( `etckeeper-audit` )
 - `ai-observability` — Opt-in `ai-copilot` , MCP AI Control ( `mcp-ai-control` ), Coroot eBPF APM ( `coroot-ebpf-apm` ), NetFlow Collector ( `netflow-collector` ) & Topology Studio ( `topology-studio` )
 
 **On-Demand Provisioning & Air-Gapped Plugin Cache**
@@ -71,7 +71,7 @@ Plugins bundle SHA-256-verified archives and isolated per-plugin `bin/` trees (i
 
 | Plugin ID | Default State | Domain YAML | Subsystem Description |
 | --- | --- | --- | --- |
-| cli-workstation | Opt-In (`operator-diagnostics`) | system.yaml | Bundled `vim` & `neovim` Super Configurator (`axonwall-config`), Oh My Zsh + Starship shell, Tmux, `kubectl` & `helm` v3 (core falls back safely to `/bin/bash` until installed) |
+| cli-workstation | Opt-In (`operator-diagnostics`) | system.yaml | Bundled `vim` & `neovim` Super Configurator (`axonwall-config`), Oh My Zsh + Starship shell, Tmux & Byobu, `kubectl` & `helm` v3 (core falls back safely to `/bin/bash` until installed) |
 | host-malware-rootkit | Opt-In | security.yaml | Ghost-in-the-Ring 8-scanner host defense + 5-hook CO-RE BPF-LSM Ring-0 & `BPF_TOKEN` mediator (`hostDefense:`) |
 | coroot-ebpf-apm | Opt-In (`ai-observability`) | system.yaml | Zero-instrumentation Ring-0 eBPF service map, TLS uprobes, 99 Hz FlameGraphs, automated RCA, and OpenZFS ARC/ZIL correlation (`observability.ebpfApm`) |
 | suricata-ids / crowdsec-bouncer / fail2ban | Opt-In (`enterprise-ngfw` / opt-in) | security.yaml | Inline NFQUEUE Suricata IDS/IPS signature engine, CrowdSec collaborative nftables set bouncer, and extensible Fail2ban daemon/plugin jail manager (`/security/fail2ban`) |
