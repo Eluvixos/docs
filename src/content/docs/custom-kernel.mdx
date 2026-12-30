@@ -65,6 +65,13 @@ Storage (OpenZFS & OpenEBS)
 
 Combines `00-universal-hardware-base.config` (Debian-13-equivalent bare-metal server, NVMe, HBA, 1GbE–100GbE NIC, and cloud/hypervisor drivers) with fragments `01..06`. Ships cleanly across diverse appliances while stripping sound, GPU/DRM, Bluetooth, and Wi-Fi bloat.
 
+### Signed Precompiled APT & UKI Repository (`https://kernel.axonwall.com`)
+
+Signed precompiled Linux 6.12 LTS kernel packages and Edge UKIs are published from `axonwall/kernel` at `https://kernel.axonwall.com`:
+
+- **Track 1 (`linux-image-axonwall-amd64` / `linux-headers-axonwall-amd64`):** General hardened 6.12 LTS kernel with full `DEBUG_INFO_BTF`, eBPF CO-RE, OpenZFS DKMS, and K3s/containerd support.
+- **Track 2 (`eluvix-edge-libvirt-uki` / `axonwall-edge-eluvix-libvirt.efi`):** Stripped monolithic (`CONFIG_MODULES=n`) Zero-Shell VirtIO UKI for libvirt/QEMU deployments (requires x86-64-v2+ CPU features such as `host-passthrough` or `Nehalem`).
+
 ### Tier 2 — Hardware-Locked Stripped Kernel (`localmodconfig`)
 
 Uses **System → Custom Kernel Studio** (`/system/kernel`) to inventory live host CPU ISA (`x86-64-v2` / `v3` / `v4` / `native`), IOMMU, UEFI Secure Boot, TPM2, hardware watchdogs, PCIe NICs/HBAs/NVMe, and active `lsmod` modules, then runs `localmodconfig` while pinning essential k3s, ZFS, nftables, and eBPF symbols.

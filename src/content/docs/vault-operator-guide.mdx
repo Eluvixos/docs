@@ -1,12 +1,6 @@
-# EluvixOS Vault Edition — Operator Guide
+# Eluvix Permafrost (EluvixOS Vault Edition) — Operator Guide
 
-The Vault Edition is a single-purpose appliance: it receives backups over
-S3 and cannot give them up early — not to a compromised backup client, not
-to the operator's own mistake, and not to a delete request from any S3
-client, including the vault admin. This guide covers collecting the
-credentials, connecting Kopia and restic, changing retention, the restore
-drill, and the two caveats that define what the vault does **not** protect
-against.
+**Eluvix Permafrost** (EluvixOS Vault Edition) is a single-purpose immutable backup appliance: it receives backups over S3 (`:8333`) and optional embedded Proxmox Backup Server (`:8007`) and cannot give them up early — not to a compromised backup client, not to the operator's own mistake, and not to a delete request from any S3 client, including the vault admin. This guide covers the **zero-privilege `:8443` Glass Console**, Day-0 bootstrap sealing, monotonic retention ratcheting, subnet plane isolation, Fleet Central attestation, Kopia/restic/PBS setup, restore drills, and the caveats that define what the vault does **not** protect against.
 
 <Callout type="warning" title="Alpine ISO builds are currently stopped">
 Alpine-flavor behaviour described in this guide is not a currently
@@ -23,10 +17,9 @@ ISO is published. Use the Debian 13 ISO.
   service: the master (9333), volume (8080), and filer (8888) admin
   listeners bind to loopback only, the filer HTTP surface is disabled, and
   the firewall admits only SSH (22) and S3 (8333).
-- There is no web UI, no firewall daemon, no controller, and no headscale
-  on a vault. Administration is the local console (`axonwall-console`),
-  SSH, and the three vault tools: `axonwall-vault-status`,
-  `axonwall-vault-provision`, and `axonwall-vault-firstboot`.
+- **Zero-privilege Glass Console (`:8443`) & Fleet attestation:** `axonwall-vault-ui.service` is a pure-Go stdlib HTTPS console running as `User=axonwall-vault` with an empty `CapabilityBoundingSet` and zero S3/PBS admin secrets in memory. It serves the Day-0 bootstrap view, non-secret status snapshots refreshed by `axonwall-vault-status.timer`, SHA-256-attested posture reports (`GET /api/v1/vault/attestation`), and monotonic retention ratchet requests queued to systemd.
+- **Separated Management & Ingest Planes:** The firewall isolates the **Management & Attestation Plane (`:22`, `:8443`)** from the **Backup Ingest Plane (`:8333` S3, `:8007` embedded PBS)** via `axonwall-vault-firewall` and `VAULT_MGMT_SUBNETS` / `VAULT_INGEST_SUBNETS`.
+- There is no full NGFW firewall daemon, no controller, and no headscale on a vault. Administration is the `:8443` Glass Console, the local console (`axonwall-console`, which displays `:8333`, `:8443`, and `:8007` URLs), SSH, and the vault CLI tools: `axonwall-vault-status`, `axonwall-vault-provision`, `axonwall-vault-ratchet`, `axonwall-vault-firewall`, `axonwall-vault-pbs`, and `axonwall-vault-firstboot`.
 - **The root-on-box caveat, stated plainly:** Object Lock is enforced at
   the S3 API layer only. Root on the vault — or control of the vault's
   clock — defeats it: root can delete the underlying files, and a wrong
@@ -76,6 +69,42 @@ the admin credential over loopback only and prints no secrets. If the
 endpoint is down or the bucket is unprovisioned, it says so and exits
 non-zero. `axonwall-vault-provision --verify` re-runs the four live
 posture probes on demand.
+
+## Permafrost Glass Console (`:8443`) & Day-0 Bootstrap Sealing
+
+Open `https://<vault>:8443` from an authorized management subnet. Sessions use an `8h` `__Host-permafrost_sess` cookie.
+
+1. **Copy Day-0 client snippets:** Before sealing, `GET /api/v1/vault/day0-bootstrap` displays turnkey configuration snippets for Proxmox VE (`:8007` PBS), TrueNAS SCALE/Core (`:8333` S3), PBS 4.2+ (`pbs-chunks`), Kopia/Restic, and Fleet Central registration (including the leaf TLS SHA-256 fingerprint and read-only `attestToken`).
+2. **Seal Day-0 secrets (one-way):** Once backup clients and Fleet Central are connected, trigger **Seal Day-0** (`POST /api/v1/vault/seal-day0`). Sealing wipes the temporary Day-0 handoff payload from the Glass Console so credentials can never be viewed in the browser again.
+
+## Subnet Plane Isolation (`axonwall-vault-firewall`)
+
+Restrict management/attestation traffic (`:22`, `:8443`) and backup ingest traffic (`:8333`, `:8007`) to separate VLANs by setting `VAULT_MGMT_SUBNETS` and `VAULT_INGEST_SUBNETS` in `/etc/eluvixos/vault.env`:
+
+```bash
+# /etc/eluvixos/vault.env
+VAULT_MGMT_SUBNETS="10.80.10.0/24"
+VAULT_INGEST_SUBNETS="10.80.20.0/24"
+```
+
+Apply and inspect the ruleset:
+
+```bash
+axonwall-vault-firewall --apply
+axonwall-vault-firewall --status
+```
+
+When a variable contains only IPv4 CIDRs, the matching IPv6 `nftables` set is flushed **empty** (and vice versa) so dual-stack traffic cannot bypass a single-family VLAN lock.
+
+## Fleet Central Attestation (`/fleet` & `/compute/backups`)
+
+Register any Permafrost vault inside an EluvixOS Hub's Web Console at `/fleet` or `/compute/backups` (**Immutable Vaults** panel, backed by `eluvixos-controller`):
+
+- **Endpoint URL:** `https://<vault>:8443` (plaintext `http://` and loopback/metadata IPs are blocked by SSRF policy).
+- **TLS Leaf Fingerprint:** 64-hex SHA-256 certificate pin shown on the Glass Console and `axonwall-vault-status`.
+- **Attestation Token:** Read-only `attestToken` (masked in Hub listings; grants access only to `GET /api/v1/vault/attestation`).
+
+The Hub polls `/api/v1/vault/attestation` over pinned TLS and displays compliance posture, Object Lock retention days, PBS reachability, ZFS hold count, Day-0 seal state, and subnet isolation.
 
 ## Collecting credentials
 
@@ -203,42 +232,25 @@ GetObjectLegalHold, and the multipart-upload actions — plus
   this way — an availability problem, not data loss — and the locked
   versions are still there to restore from.
 
-## Retention changes (admin-only, on-box)
+## Retention changes — Monotonic WORM Ratchet
 
-The bucket default retention is set at provisioning time from
-`VAULT_RETENTION_DAYS` in `/etc/eluvixos/vault.env` (default 30). Two
-cases:
+The bucket default retention is set at provisioning time from `VAULT_RETENTION_DAYS` in `/etc/eluvixos/vault.env` (default `30`, max `3650`). Retention changes are **strictly monotonic** — values can only ratchet **upward** (`new_days > current_days`). Any attempt to decrease or reuse the current value fails closed with exit `2` / `MONOTONIC_VIOLATION` (`HTTP 409` on `:8443`).
 
-**Before first write** (the clean path): set the value in
-`/etc/eluvixos/vault.env` before firstboot runs, or before re-running
-provisioning on a fresh vault:
+**Recommended path — CLI (`axonwall-vault-ratchet`):**
 
-```
-# /etc/eluvixos/vault.env
-VAULT_RETENTION_DAYS=90
+```bash
+axonwall-vault-ratchet --days 90
 ```
 
-**After provisioning:** the provision tool deliberately refuses to
-overwrite an existing, different default retention — changing it is a
-conscious admin act, not a routine one. Raise it with the admin
-credential via the S3 API, then record the same value in
-`/etc/eluvixos/vault.env` so the recorded intent matches the bucket.
-From the vault (install the AWS CLI there first, `apt install awscli`,
-so the admin credential never leaves the box):
+**Glass Console (`:8443`) path:** Submit a retention increase via `POST /api/v1/vault/ratchet-retention`. The unprivileged UI writes `/var/lib/eluvixos/vault/ratchet-request.json`, which `axonwall-vault-ratchet.path` executes as root via `axonwall-vault-ratchet --process-queue`.
 
-```
-. /etc/eluvixos/vault-admin.env
-AWS_ACCESS_KEY_ID="$VAULT_ADMIN_ACCESS_KEY" \
-AWS_SECRET_ACCESS_KEY="$VAULT_ADMIN_SECRET_KEY" \
-aws s3api put-object-lock-configuration \
-  --bucket backups \
-  --object-lock-configuration '{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":90}}}' \
-  --endpoint-url https://127.0.0.1:8333 \
-  --ca-bundle /etc/eluvixos/certs/ca.crt
-```
+Each successful ratchet atomically:
+1. Updates the S3 Object Lock default `COMPLIANCE` rule on `VAULT_BUCKET`.
+2. Persists `VAULT_RETENTION_DAYS` in `/etc/eluvixos/vault.env`.
+3. Updates the embedded PBS prune job `--keep-daily` when `VAULT_PBS_ENABLED=1`.
+4. Refreshes the non-secret status snapshot at `/var/lib/eluvixos/vault/status.json`.
 
-Verify with `axonwall-vault-status` — it prints the bucket's current
-default retention.
+Verify with `axonwall-vault-status` — it prints the bucket's current default retention.
 
 Three rules that Compliance mode enforces and no one can waive:
 
@@ -298,10 +310,7 @@ copy of your data on an unprotected filesystem.
   ingest rate, plus headroom for delete markers.
 - **Logs:** `journalctl -u seaweedfs` (Debian) or
   `/var/log/axonwall/seaweedfs.log` (Alpine).
-- **Services (Debian):** `seaweedfs`, `axonwall-vault-firstboot`,
-  `axonwall-vault-provision`, `axonwall-console`, `ssh`, `chrony`.
-  (Alpine: the same three vault services under OpenRC, plus
-  `nftables`.) The S3 gateway is the only network service besides SSH.
+- **Services (Debian):** `seaweedfs`, `axonwall-vault-ui` (`:8443`), `axonwall-vault-status.timer`, `axonwall-vault-ratchet.path`, `axonwall-vault-firstboot`, `axonwall-vault-provision`, `axonwall-vault-zfs-hold.timer`, `axonwall-console`, `ssh`, `chrony`. (Alpine: the core vault services under OpenRC, plus `nftables`.)
 
 ## Independent copy
 
@@ -373,11 +382,13 @@ cat /etc/eluvixos/vault-pbs-s3.env
 | Item | Value |
 | --- | --- |
 | S3 endpoint | `https://<vault>:8333` (TLS, appliance-CA leaf) |
+| Permafrost Glass Console | `https://<vault>:8443` (`axonwall-vault-ui.service`, zero-privilege `User=axonwall-vault`) |
+| Status snapshot | `/var/lib/eluvixos/vault/status.json` (refreshed by `axonwall-vault-status.timer`) |
 | Bucket | `backups` (default; `VAULT_BUCKET` in `/etc/eluvixos/vault.env`) |
 | Optional PBS S3 bucket | `pbs-chunks` (`VAULT_PBS_S3_BUCKET`, unversioned, no Object Lock) |
 | Optional PBS endpoint | `https://<vault>:8007` (`VAULT_PBS_ENABLED=1`, datastore `vault`) |
 | Region | `us-east-1` |
-| Default retention | Compliance, 30 days (`VAULT_RETENTION_DAYS`) |
+| Default retention | Compliance, 30 days (`VAULT_RETENTION_DAYS`, ratchet-only `1..3650` via `axonwall-vault-ratchet`) |
 | Writer credential | `/etc/eluvixos/vault-writer.env` (root, 0600) — the only S3 WORM credential that leaves the box |
 | PBS S3 credential | `/etc/eluvixos/vault-pbs-s3.env` (root, 0600) — scoped only to `VAULT_PBS_S3_BUCKET` |
 | PBS client credential | `/etc/eluvixos/vault-pbs-client.env` (root, 0600) — append-only `pve-writer@pbs!ingest` token |
@@ -385,6 +396,6 @@ cat /etc/eluvixos/vault-pbs-s3.env
 | CA certificate | `/etc/eluvixos/certs/ca.crt` (pin this; the leaf renews) |
 | S3 identity config | `/etc/eluvixos/seaweedfs-s3.json` (root:axonwall-vault, 0640) — never copy off the box |
 | Data directories | `/var/lib/eluvixos/vault` (SeaweedFS), `/var/lib/eluvixos/vault-pbs` (embedded PBS) |
-| Operator knobs | `/etc/eluvixos/vault.env` (`VAULT_BUCKET`, `VAULT_PBS_S3_BUCKET`, `VAULT_PBS_ENABLED`, `VAULT_PBS_DATASTORE`, `VAULT_RETENTION_DAYS`, `VAULT_DATA_DEVICE`, `VAULT_DATA_DEVICE_FORCE`, `VAULT_DATA_FS` on Alpine) |
-| Firewall | `/etc/nftables.conf` — default-deny input; SSH (22), S3 (8333), and dynamic `@pbs_ports` (8007 when enabled) |
-| Status / verify | `axonwall-vault-status`, `axonwall-vault-provision --verify`, `axonwall-vault-pbs --verify`, `axonwall-vault-zfs-hold --status` |
+| Operator knobs | `/etc/eluvixos/vault.env` (`VAULT_BUCKET`, `VAULT_PBS_S3_BUCKET`, `VAULT_PBS_ENABLED`, `VAULT_PBS_DATASTORE`, `VAULT_RETENTION_DAYS`, `VAULT_MGMT_SUBNETS`, `VAULT_INGEST_SUBNETS`, `VAULT_DATA_DEVICE`, `VAULT_DATA_DEVICE_FORCE`, `VAULT_DATA_FS` on Alpine) |
+| Firewall | `/etc/nftables.conf` + `axonwall-vault-firewall` — Management (`:22`, `:8443`) isolated from Backup Ingest (`:8333`, `:8007`) |
+| Status / verify | `axonwall-vault-status`, `axonwall-vault-provision --verify`, `axonwall-vault-ratchet --days <N>`, `axonwall-vault-firewall --status`, `axonwall-vault-pbs --verify`, `axonwall-vault-zfs-hold --status` |

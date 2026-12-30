@@ -47,6 +47,8 @@ The Next.js Console exposes a versioned OpenAPI 3.1 specification at `/api/v1/op
 | GET / POST | /api/v1/netflow/\{metadata-sync,nodes\} | Edge interface/node metadata synchronization and multi-node collector directory listing with heartbeat freshness. |
 | GET / POST / DEL | /api/v1/system/service-tokens | Mint, list, and revoke scrypt-hashed scoped automation Bearer tokens (`axw_svc_*`) for headless edge shippers. |
 | POST | /api/v1/fleet/kexec | Dispatch a targeted signed `KEXEC_UPDATE` (`satelliteId`, `imageUrl`, `sha256`, optional `cmdline`/`signatureBase64`/`dryRun`) for sub-second Edge UKI kernel replacement without BIOS POST. |
+| GET / POST / DELETE | /api/v1/fleet/immutable-vaults | Register, list (with masked `attestToken` hints), or remove remote **Eluvix Permafrost** immutable vaults with pinned leaf TLS SHA-256 fingerprints, SSRF/DNS-rebinding IP guards, and `orgId`/`siteId` scoping. |
+| POST | /api/v1/fleet/immutable-vaults/poll | Poll a registered Permafrost vault's `:8443` `/api/v1/vault/attestation` endpoint over pinned TLS and persist its compliance summary. |
 | POST | /api/system/power | Trigger appliance `reboot` or `poweroff` with optional A/B `slot` activation and `mode` (`auto` \| `kexec` \| `cold`) via signed `kexec_file_load(2)`. |
 
 <a id="packets"></a>
@@ -76,6 +78,20 @@ Zero-Touch Provisioning (ZTP) CSR enrollment and periodic mTLS telemetry/policy 
 ### /api/v1/mcp & /api/v1/mcp/sse
 
 Streamable HTTP JSON-RPC 2.0 and SSE Model Context Protocol endpoints exposing **16 granular capability scopes**, **18 read-only resources**, and **29 guardrailed tools** across Firewall, Central Observability (PromQL/LogsQL/ClickHouse & edge mitigation), Ring-0 eBPF & `BPF_TOKEN_CREATE`, KVM/LXC Virtualization, K3s Kubernetes, OpenZFS NAS, and 9-Vendor Migration. See [/docs/mcp-ai-control](/docs/mcp-ai-control).
+
+### Permafrost Vault Glass Console (`:8443`, `axonwall-vault-ui`)
+
+Dedicated **Eluvix Permafrost (Vault Edition)** nodes expose a zero-privilege HTTPS API on `:8443` (running as `User=axonwall-vault` with zero S3/PBS admin secrets):
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/v1/vault/health` | Unauthenticated liveness probe for the Glass Console daemon. |
+| GET / POST / DELETE | `/api/v1/vault/session` | Authenticate, inspect, or clear the `8h` `__Host-permafrost_sess` operator session cookie. |
+| GET | `/api/v1/vault/status` | Non-secret vault status snapshot refreshed by `axonwall-vault-status.timer`. |
+| GET | `/api/v1/vault/attestation` | SHA-256-attested compliance posture report (accepts read-only `attestToken` or operator session). |
+| GET | `/api/v1/vault/day0-bootstrap` | Turnkey Day-0 client bootstrap snippets (Proxmox VE, TrueNAS, PBS 4.2+, Kopia/Restic, Fleet) before sealing. |
+| POST | `/api/v1/vault/seal-day0` | One-way sealing that permanently clears Day-0 bootstrap credentials from the console. |
+| POST | `/api/v1/vault/ratchet-retention` | Queue a strictly monotonic `COMPLIANCE` retention increase (`1..3650` days; `HTTP 409` on decrease) via `axonwall-vault-ratchet.path`. |
 
 <a id="agent-socket"></a>
 

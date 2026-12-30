@@ -1,6 +1,6 @@
 # ZFS NAS Storage & EluvixOS Vault Edition
 
-EluvixOS integrates native OpenZFS on Linux with enterprise-grade NAS file, block, and immutable S3 object storage configured under `nas:` in `/etc/eluvixos/storage.yaml`. Provision Stripe/Mirror/RAID-Z/dRAID pools with NVMe SLOG/L2ARC tiers, serve SMB3, NFSv4, and iSCSI targets, or run **EluvixOS Vault Edition** with SeaweedFS S3 Object-Lock `COMPLIANCE` WORM immutability.
+EluvixOS integrates native OpenZFS on Linux with enterprise-grade NAS file, block, and immutable S3 object storage configured under `nas:` in `/etc/eluvixos/storage.yaml`. Provision Stripe/Mirror/RAID-Z/dRAID pools with NVMe SLOG/L2ARC tiers, manage live pools interactively in **Storage → ZFS Pool Manager (`/system/zfs`)** (pool discovery, import, scrub control, dataset/snapshot browser), serve SMB3, NFSv4, and iSCSI targets, or run **Eluvix Permafrost (Vault Edition)** with SeaweedFS S3 Object-Lock `COMPLIANCE` WORM immutability, zero-privilege `:8443` Glass Console, and monotonic retention ratcheting.
 
 <a id="pools"></a>
 

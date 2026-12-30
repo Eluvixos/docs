@@ -21,6 +21,7 @@ Traditional open-source firewalls are constrained by the legacy FreeBSD `pf` pac
 - **Day-One Hardware Acceleration:** Full in-tree Linux kernel driver support for all 2.5G/10G/25G/100G NICs and optical transceivers.
 - **Zero-Conflict Table Isolation:** Operates entirely inside `table inet axonwall` without disturbing Docker or Kubernetes CNI.
 - **Atomic Incremental Rulesets:** Atomic transactions prevent packet drops and micro-blackouts during policy updates.
+- **Sovereign Node.js 24 LTS Runtime (`https://apt.eluvix.com`):** Control-plane tooling (`axonwallctl` / `eluvixctl`) and Web Console run on sovereign-packaged **Node.js 24 LTS (`24.24.0`)** from `apt.eluvix.com`, providing built-in `node:sqlite` support without relying on older distribution Node 20 packages.
 
 ### Isolated nftables Table & Full Enterprise NAT/NGFW Parity
 

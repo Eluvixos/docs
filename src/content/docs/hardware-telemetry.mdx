@@ -67,6 +67,6 @@ Out-of-band physical VGA and `ttyS0` (115200 8N1) interfaces launch `axonwall-co
 
 **Common Diagnostic Commands:**`nft list table inet axonwall` - Inspect live kernel filter`conntrack -L` - Dump active connection states`ethtool -m eth2` - Raw optical transceiver DOM`journalctl -u eluvixd -f` - Stream daemon logs
 
-<Callout type="tip" title="Access Console Command Runner & Sensors">
-Navigate to `System > Web Shell & Sensors (/system/terminal)` in the Web Console to inspect HWMON thermals, SFP+ DOM gauges, and execute RBAC-audited diagnostic commands.
+<Callout type="tip" title="Access Console Command Runner, Sensors & S.M.A.R.T. Disk Health">
+Navigate to `System > Web Shell & Sensors (/system/terminal)` in the Web Console to inspect HWMON thermals, SFP+ DOM gauges, and execute RBAC-audited diagnostic commands. Enable the opt-in **`smartmontools`** plugin and open **`/system/smart`** to inspect NVMe/SATA/SAS S.M.A.R.T. attributes, supervise `smartd`, and trigger short or long disk self-tests.
 </Callout>

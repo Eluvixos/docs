@@ -1,6 +1,6 @@
-# Lean Router/NGFW Core & 64 Modular Plugins
+# Lean Router/NGFW Core & 69 Modular Plugins
 
-EluvixOS boots with a **Lean Router/NGFW Core** on the standard `axonwall` edition: `core-firewall` (nftables + Flowtable, WireGuard, Kea DHCP, Unbound DNS) is active out of the box, while the remaining **4 Core Roles** and all **59 Extension Plugins** (64 manifests total) stay disabled until opted in individually, via **5 Curated Starter Packs**, or across zero-role `minimal` hosts.
+EluvixOS boots with a **Lean Router/NGFW Core** on the standard `axonwall` edition: `core-firewall` (nftables + Flowtable, WireGuard, Kea DHCP, Unbound DNS) is active out of the box, while the remaining **4 Core Roles** and all **64 Extension Plugins** (69 manifests total) stay disabled until opted in individually, via **5 Curated Starter Packs**, or across zero-role `minimal` hosts.
 
 ## Feature & Architecture Comparison: EluvixOS Converged Appliance
 
@@ -54,9 +54,9 @@ Docs: [/docs/vigilante-cyber-ops](/docs/vigilante-cyber-ops)
 
 <a id="extension-plugins"></a>
 
-## 42 Opt-In Extension Plugins, Starter Packs & Air-Gapped Cache
+## 64 Opt-In Extension Plugins, Starter Packs & Air-Gapped Cache
 
-Beyond the 5 Core Roles, EluvixOS includes **42 first-party opt-in extension plugins** governed declaratively in `/etc/eluvixos/system.yaml`, interactively in `/system/plugins` (with category filters & dependency impact previews), or via `eluvixctl plugin`. Every non-core subsystem—including Suricata IDS, CrowdSec, FRRouting, OpenVPN, strongSwan IPsec, OpenLDAP/SSSD (`directory-ldap`), Enterprise SSO, High Availability, `ai-copilot`, offline `docs-portal`, Web Terminal, and Zsh/Neovim Workstation (`cli-workstation`)—remains dormant until enabled so fresh installs boot fast with minimal attack surface. Existing v0.15.x upgrades preserve enabled plugins and `/etc/eluvixos/` markers automatically via `runUpgradePreservation`.
+Beyond the 5 Core Roles, EluvixOS includes **64 first-party opt-in extension plugins** governed declaratively in `/etc/eluvixos/system.yaml`, interactively in `/system/plugins` (with category filters & dependency impact previews), or via `eluvixctl plugin`. Every non-core subsystem—including Suricata IDS, CrowdSec, FRRouting, OpenVPN, strongSwan IPsec, OpenLDAP/SSSD (`directory-ldap`), Enterprise SSO, High Availability, `ai-copilot`, offline `docs-portal`, Web Terminal, `qemu-guest-agent`, `smartmontools`, `fclones`, and Zsh/Neovim/Byobu Workstation (`cli-workstation`)—remains dormant until enabled so fresh installs boot fast with minimal attack surface. Existing v0.15.x upgrades preserve enabled plugins and `/etc/eluvixos/` markers automatically via `runUpgradePreservation`.
 
 **4 Curated Starter Packs (One-Click / Seeded Profiles)**
 
@@ -97,6 +97,9 @@ Plugins bundle SHA-256-verified archives and isolated per-plugin `bin/` trees (i
 | cli-diagnostics-nastymap | Opt-In | system.yaml | Interactive `axonwall-tui --nastymap` ASCII packet-path & rule-trace topology simulator plus hardware diagnostics |
 | cli-emacs | Opt-In | system.yaml | Bundled GNU Emacs runtime (`emacs`) staged into isolated per-plugin `bin/` with interactive shell `PATH` snippet |
 | cli-emacs-doom | Opt-In | system.yaml | Doom Emacs workstation starter sharing the bundled `cli-emacs` runtime |
+| qemu-guest-agent | Opt-In | system.yaml | QEMU Guest Agent (`qemu-ga`) for Proxmox VE, KVM/QEMU, and libvirt VMs providing `fsfreeze` snapshot quiescing and hypervisor IP/hostname reporting |
+| smartmontools | Opt-In | system.yaml | S.M.A.R.T. disk health monitor (`/system/smart`) with NVMe/SATA/SAS attributes, `smartd` supervision, and short/long self-test runner |
+| fclones | Opt-In | system.yaml | SHA-256-verified static `linux-musl-x86_64` duplicate file finder & deduplicator (`v0.35.0`) |
 | cli-emacs-spacemacs | Opt-In | system.yaml | Spacemacs configuration starter sharing the bundled `cli-emacs` runtime |
 
 <a id="declarative-config"></a>
@@ -127,7 +130,7 @@ plugins:
   - id: vigilant-octo-waffle
     enabled: true`} />
 
-<CodeBlock title="CLI Plugin Lifecycle, Starter Packs & Air-Gapped Cache (eluvixctl plugin)" language="bash" code={`# List all 5 Core Roles & 59 extension plugins (64 total) with live systemd & binary state
+<CodeBlock title="CLI Plugin Lifecycle, Starter Packs & Air-Gapped Cache (eluvixctl plugin)" language="bash" code={`# List all 5 Core Roles & 64 extension plugins (69 total) with live systemd & binary state
 eluvixctl plugin list
 
 # List or apply Curated Starter Packs cleanly

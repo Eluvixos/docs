@@ -18,7 +18,7 @@ Each virtual disk (`VmDiskSchema`) auto-provisions a raw OpenZFS ZVOL on the tar
 
 **Multi-Mode NICs, Guest Agent & Cloud-Init**
 
-Attach `virtio`, `vmxnet3`, or `e1000e` NICs via Linux bridges (with 802.1Q `vlanTag`, per-VNIC `firewall`, and `rateLimitMbps`), `macvtap-passthru`, or direct `vfio`. Per-VM `cloudInit` injects SSH keys, static/DHCP networking, and custom user-data while QEMU Guest Agent (`agent: true`) provides clean fsfreeze snapshots and live IP discovery.
+Attach `virtio`, `vmxnet3`, or `e1000e` NICs via Linux bridges (with 802.1Q `vlanTag`, per-VNIC `firewall`, and `rateLimitMbps`), `macvtap-passthru`, or direct `vfio`. Per-VM `cloudInit` injects SSH keys, static/DHCP networking, and custom user-data while QEMU Guest Agent (`agent: true`) provides clean fsfreeze snapshots and live IP discovery. When running EluvixOS itself as a guest on Proxmox VE, KVM/QEMU, or libvirt, enable the opt-in **`qemu-guest-agent`** plugin (`qemu-ga`) from `/system/plugins` to expose `fsfreeze` filesystem quiescing and IP/hostname reporting to the hypervisor.
 
 **HTML5 noVNC & Serial WebSocket Console**
 

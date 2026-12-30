@@ -83,3 +83,12 @@ sudo curl -s --unix-socket /run/axonwall/agent-api.sock \\
 <Callout type="tip" title="Web Console Revisions & Etckeeper">
 View EluvixOS GitOps revisions at `System > Configuration & Revisions (/system)`, and manage host-wide `/etc` commits, `.gitignore` rules, and diffs at [/system/etckeeper](/system/etckeeper).
 </Callout>
+
+## Supply-Chain Provenance: Commit-Signed Tri-BOM Artifacts
+
+Every commit across `Eluvixos/*` and `axonwall/*` repositories runs `.github/workflows/bom-attestation.yml`, generating a verifiable **Tri-BOM** artifact bundle (`boms-<full_commit_sha>`):
+
+- **Software BOM (SBOM):** CycloneDX 1.6 and SPDX 2.3 dependency inventories.
+- **AI BOM (AI-BOM):** CycloneDX 1.6 declarations for integrated LLM/ML components and agent harnesses.
+- **Crypto BOM (CBOM):** CycloneDX 1.6 cryptographic primitive inventory with NIST PQC readiness levels.
+- **Keyless Signing & Attestation:** Signed via Sigstore Cosign OIDC keyless attestation (in-toto Statement v1 + `SHA256SUMS`) and published with GitHub SLSA/SBOM attestations.
