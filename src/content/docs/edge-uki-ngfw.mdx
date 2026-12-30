@@ -291,6 +291,17 @@ Orchestrate Hosted Virtual Edge NGFWs via `hostedEdge:` in `/etc/eluvixos/virt.y
 
 ---
 
+## Zero-Shell Pure-Go QEMU Guest Agent (`v0.31.0+` / EluvixOS `v0.40.0+`)
+
+On KVM, QEMU, and Proxmox VE appliances (`sku-vm-virtio`, where `CONFIG_VIRTIO_CONSOLE=y` is compiled into the monolithic kernel), PID 1 includes a built-in **100% pure-Go (`CGO_ENABLED=0`) QEMU Guest Agent** with **zero `glibc`, zero `udev`, and zero `/bin/sh`**:
+
+- **Auto-discovery**: Scans `/sys/class/virtio-ports/*/name` for `org.qemu.guest_agent.0`, opens `/dev/vportNpM`, and creates `/dev/virtio-ports/org.qemu.guest_agent.0 -> ../<vport>`. Bare-metal SKUs without virtio-serial stay quietly idle.
+- **Supported QMP/QGA commands**: `guest-sync-delimited` (`0xFF` sentinel framing), `guest-sync`, `guest-ping`, `guest-info`, `guest-get-host-name`, `guest-get-osinfo`, `guest-network-get-interfaces` (live MACs, CIDRs, sysfs RX/TX counters), `guest-get-time`, `guest-get-timezone`, `guest-get-users`, `guest-get-fsinfo`, `guest-fsfreeze-{status,freeze,thaw}` (with a 60-second auto-thaw watchdog), and `guest-shutdown`.
+- **Disabled for Zero-Shell security (`CommandDisabled`)**: `guest-exec`, `guest-exec-status`, `guest-file-open/close/read/write/seek/flush`, and `guest-set-user-password`.
+- **Telemetry**: Exposes `qga.active`, `qga.device`, and `qga.requestsHandled` on `GET /api/v1/status` and reports the `"qemu-guest-agent"` capability in Hub `TELEMETRY_REPORT` payloads.
+
+---
+
 ## How Hosted Edge UKI Works with the EluvixOS Host
 
 When a Hosted Edge UKI VM (such as `edge-01` / `edge-01`) runs on an EluvixOS Host (such as `host-01`), the two nodes split responsibilities cleanly:

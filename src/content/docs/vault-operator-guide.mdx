@@ -294,6 +294,10 @@ and the admin can remove the marker to make it current again). After a
 successful drill, delete the scratch restore directory — it is a live
 copy of your data on an unprotected filesystem.
 
+## Dual-Mode Portal: On-Prem & Hosted BaaS (`permafrost.eluvix.com`)
+
+The Permafrost Glass Console supports both **air-gapped on-prem vaults** (`:8443` directly on each appliance) and **multi-tenant hosted Backup-as-a-Service** at [https://permafrost.eluvix.com](https://permafrost.eluvix.com), unified with **FreeIPA** identity/SSO and **Billama** usage-based capacity metering.
+
 ## Day-to-day operations
 
 - **Health:** `axonwall-vault-status` (endpoint, bucket lock config,
