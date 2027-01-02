@@ -20,6 +20,8 @@ Traditional open-source firewalls are constrained by the legacy FreeBSD `pf` pac
 - **Lockless Multi-Core RSS:** Linux Netfilter distributes connection tracking (conntrack) and packet evaluation across all CPU cores.
 - **Day-One Hardware Acceleration:** Full in-tree Linux kernel driver support for all 2.5G/10G/25G/100G NICs and optical transceivers.
 - **Zero-Conflict Table Isolation:** Operates entirely inside `table inet axonwall` without disturbing Docker or Kubernetes CNI.
+- **Safe Live `dhcp` → `static` Transitions (`v0.41.0`):** `bootAddrMatches()` in `eluvixd` rejects `dynamic` DHCP leases when checking static interface state, ensuring `ip addr replace` always promotes same-IP switches to `valid_lft forever` instead of dropping when a stopped `dhcpcd` lease expires.
+- **Standalone Permafrost Vault Edition (`v0.41.0`):** Eluvix Permafrost is developed in [`Eluvixos/permafrost`](https://github.com/Eluvixos/permafrost) (`AGPL-3.0`), and `--edition vault` depends on it rather than embedding vault UI/packaging inside the main OS repository.
 - **Atomic Incremental Rulesets:** Atomic transactions prevent packet drops and micro-blackouts during policy updates.
 - **Sovereign Node.js 24 LTS Runtime (`https://apt.eluvix.com`):** Control-plane tooling (`axonwallctl` / `eluvixctl`) and Web Console run on sovereign-packaged **Node.js 24 LTS (`24.24.0`)** from `apt.eluvix.com`, providing built-in `node:sqlite` support without relying on older distribution Node 20 packages.
 

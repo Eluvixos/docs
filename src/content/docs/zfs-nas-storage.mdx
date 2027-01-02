@@ -78,6 +78,12 @@ Declarative `scrubSchedules` and `smartSchedule` generate systemd timers and `/e
 
 `cloudSyncTasks` synchronize ZFS datasets to S3, B2, R2, Wasabi, or SFTP targets with bandwidth caps and client-side encryption.
 
+**Event Alerts & Extended ZFS Tooling (`v0.40.2`–`v0.40.4`)**
+
+- **`zfs-zed` (`core-nas`):** Installed alongside `zfsutils-linux` and managed as `zfs-zed.service` for real-time pool scrub, checksum, and degraded-vdev notifications (integrates directly with NTFY).
+- **Opt-in `zfs-tools` extension:** Adds `sanoid`/`syncoid`/`findoid` snapshot scheduling and replication alongside `mbuffer`, `pv`, `lzop`, and `zstd`.
+- **Disk usage diagnostics (`cli-diagnostics-nastymap`):** Includes `ncdu` and threaded `gdu` for fast capacity triage across large datasets.
+
 <CodeBlock title="/etc/eluvixos/storage.yaml — Complete NasConfigSchema (nas:)" language="yaml" code={`nas:
   enabled: true
   workgroup: WORKGROUP

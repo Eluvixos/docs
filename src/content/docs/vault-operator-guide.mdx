@@ -2,6 +2,10 @@
 
 **Eluvix Permafrost** (EluvixOS Vault Edition) is a single-purpose immutable backup appliance: it receives backups over S3 (`:8333`) and optional embedded Proxmox Backup Server (`:8007`) and cannot give them up early — not to a compromised backup client, not to the operator's own mistake, and not to a delete request from any S3 client, including the vault admin. This guide covers the **zero-privilege `:8443` Glass Console**, Day-0 bootstrap sealing, monotonic retention ratcheting, subnet plane isolation, Fleet Central attestation, Kopia/restic/PBS setup, restore drills, and the caveats that define what the vault does **not** protect against.
 
+<Callout type="info" title="Standalone Repository (v0.41.0)">
+As of **EluvixOS `v0.41.0`**, Permafrost lives in its own standalone **AGPL-3.0** repository at [`github.com/Eluvixos/permafrost`](https://github.com/Eluvixos/permafrost) (with `--edition vault` depending on it). The `vault-writer` IAM policy no longer includes `s3:DeleteObject` — expired cleanup is isolated to `vault-lifecycle`. Commercial BaaS metering and plans for [`permafrost.eluvix.com`](https://permafrost.eluvix.com) are maintained separately in `permafrost-cloud`.
+</Callout>
+
 <Callout type="warning" title="Alpine ISO builds are currently stopped">
 Alpine-flavor behaviour described in this guide is not a currently
 available install path: Alpine Linux ISO builds are stopped and no Alpine
